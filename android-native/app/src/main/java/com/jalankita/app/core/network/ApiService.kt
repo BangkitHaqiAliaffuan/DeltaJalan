@@ -302,6 +302,9 @@ interface ApiService {
     suspend fun inspectionTasks(
         @Query("date") date: String? = null,
         @Query("per_page") perPage: Int = 20,
+        /** `active` (bawaan), `submitted` (riwayat inspeksi), atau `all`. */
+        @Query("status") status: String? = null,
+        @Query("page") page: Int? = null,
     ): InspectionTaskListResponse
 
     @POST("inspection-queues")

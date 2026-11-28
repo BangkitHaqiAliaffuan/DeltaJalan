@@ -57,6 +57,10 @@ import com.jalankita.app.feature.home.DashboardScreen
 import com.jalankita.app.feature.home.DashboardViewModel
 import com.jalankita.app.feature.home.DiscoveredReportScreen
 import com.jalankita.app.feature.home.InspectionAssignmentDetailScreen
+import com.jalankita.app.feature.home.InspectionHistoryDetailScreen
+import com.jalankita.app.feature.home.InspectionHistoryDetailViewModel
+import com.jalankita.app.feature.home.InspectionHistoryScreen
+import com.jalankita.app.feature.home.InspectionHistoryViewModel
 import com.jalankita.app.feature.home.InspectionResultScreen
 import com.jalankita.app.feature.home.InspectionResultViewModel
 import com.jalankita.app.feature.home.InspectionViewModel
@@ -164,7 +168,7 @@ private enum class AuthScreen { LOGIN, REGISTER }
 
 /** Layar setelah login (dashboard + tab + alur lapor). */
 private enum class MainScreen {
-    BERANDA, TUGAS, PETA, LAPORAN, PROFIL, DETAIL, INSPECTION_DETAIL, INSPECTION_RESULT, INSPECTION_DISCOVERED, LAPOR, AI_RESULT, PATROL_SESSION,
+    BERANDA, TUGAS, PETA, LAPORAN, RIWAYAT, RIWAYAT_DETAIL, PROFIL, DETAIL, INSPECTION_DETAIL, INSPECTION_RESULT, INSPECTION_DISCOVERED, LAPOR, AI_RESULT, PATROL_SESSION,
     NOTIFIKASI, QUEUE,
 }
 
@@ -174,6 +178,7 @@ private fun MainScreen.toTab(): PetugasTab? = when (this) {
     MainScreen.TUGAS -> PetugasTab.TUGAS
     MainScreen.PETA -> PetugasTab.PETA
     MainScreen.LAPORAN -> PetugasTab.LAPORAN
+    MainScreen.RIWAYAT -> PetugasTab.RIWAYAT
     else -> null
 }
 
@@ -182,6 +187,7 @@ private fun PetugasTab.toScreen(): MainScreen = when (this) {
     PetugasTab.TUGAS -> MainScreen.TUGAS
     PetugasTab.PETA -> MainScreen.PETA
     PetugasTab.LAPORAN -> MainScreen.LAPORAN
+    PetugasTab.RIWAYAT -> MainScreen.RIWAYAT
 }
 
 @Composable
@@ -408,7 +414,11 @@ private fun MainScaffold(
     val queueVm: QueueViewModel = viewModel()
     val inspectionVm: InspectionViewModel = viewModel()
     val inspectionResultVm: InspectionResultViewModel = viewModel()
+    val inspectionHistoryVm: InspectionHistoryViewModel = viewModel()
+    val inspectionHistoryDetailVm: InspectionHistoryDetailViewModel = viewModel()
     var detailId by remember { mutableStateOf<String?>(null) }
+    // Assignment yang dibuka dari tab Riwayat (mode baca, tanpa form kirim).
+    var riwayatAssignmentId by remember { mutableStateOf<String?>(null) }
     var inspectionAssignmentId by remember { mutableStateOf<String?>(null) }
     // Sesi aktif untuk temuan lapangan: diambil dari assignment yang sedang dibuka,
     // bukan ditebak dari id assignment (assignment != session).
@@ -525,6 +535,10 @@ private fun MainScaffold(
         detailId = null
         onNavigate(returnTab)
     }
+    androidx.activity.compose.BackHandler(enabled = mainScreen == MainScreen.RIWAYAT_DETAIL) {
+        riwayatAssignmentId = null
+        onNavigate(MainScreen.RIWAYAT)
+    }
     androidx.activity.compose.BackHandler(enabled = mainScreen == MainScreen.INSPECTION_DETAIL) {
         inspectionAssignmentId = null
         inspectionSessionId = null
@@ -623,6 +637,14 @@ private fun MainScaffold(
                 onNavigate(MainScreen.INSPECTION_DISCOVERED)
             },
         )
+        MainScreen.RIWAYAT_DETAIL -> InspectionHistoryDetailScreen(
+            vm = inspectionHistoryDetailVm,
+            assignmentId = riwayatAssignmentId.orEmpty(),
+            onBack = {
+                riwayatAssignmentId = null
+                onNavigate(MainScreen.RIWAYAT)
+            },
+        )
         MainScreen.INSPECTION_RESULT -> InspectionResultScreen(
             vm = inspectionResultVm,
             assignmentId = inspectionAssignmentId.orEmpty(),
@@ -637,6 +659,8 @@ private fun MainScaffold(
                 // Kartu tugas inspeksi di Beranda harus ikut diperbarui,
                 // kalau tidak tugas yang baru selesai masih terlihat menunggu.
                 dashboardVm.refreshInspectionTasks()
+                // Hasil yang baru dikirim langsung muncul di tab Riwayat.
+                inspectionHistoryVm.refresh()
                 onNavigate(MainScreen.TUGAS)
             },
             onOpenQueue = { onNavigate(MainScreen.QUEUE) },
@@ -786,6 +810,14 @@ private fun MainScaffold(
                         user = user,
                         vm = dashboardVm,
                         onOpenDetail = ::openDetail,
+                        modifier = Modifier.padding(inner),
+                    )
+                    MainScreen.RIWAYAT -> InspectionHistoryScreen(
+                        vm = inspectionHistoryVm,
+                        onOpenDetail = { id ->
+                            riwayatAssignmentId = id
+                            onNavigate(MainScreen.RIWAYAT_DETAIL)
+                        },
                         modifier = Modifier.padding(inner),
                     )
                     MainScreen.PROFIL -> ProfilScreen(

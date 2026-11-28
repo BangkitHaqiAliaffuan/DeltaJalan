@@ -59,8 +59,19 @@ class NativeInspectionController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $query = SurveyTaskReport::with(['report', 'session.task'])
-            ->whereIn('status', self::ACTIVE)
+
+        // Lingkup daftar: `active` (bawaan, perilaku lama), `submitted`, atau `all`.
+        // Riwayat inspeksi petugas butuh `submitted` karena tugas yang sudah
+        // dikirim sengaja tidak lagi muncul di daftar tugas aktif.
+        $scope = strtolower((string) $request->query('status', 'active'));
+        $statuses = match ($scope) {
+            'submitted' => ['submitted'],
+            'all' => array_merge(self::ACTIVE, ['submitted']),
+            default => self::ACTIVE,
+        };
+
+        $query = SurveyTaskReport::with(['report', 'session.task', 'result.photos'])
+            ->whereIn('status', $statuses)
             ->whereHas('session', fn ($session) => $session->where('status', 'active'));
         if ($request->filled('date')) {
             $query->whereHas('session.task', fn ($task) => $task->whereDate('tanggal_patroli', $request->string('date')->toString()));
@@ -74,7 +85,12 @@ class NativeInspectionController extends Controller
             return response()->json(['message' => 'Forbidden'], 403);
         }
 
-        return response()->json(['data' => $query->latest()->paginate(min((int) $request->get('per_page', 20), 100))]);
+        // Riwayat diurutkan dari yang terakhir dikirim agar yang terbaru di atas.
+        $query = $scope === 'submitted'
+            ? $query->latest('submitted_at')
+            : $query->latest();
+
+        return response()->json(['data' => $query->paginate(min((int) $request->get('per_page', 20), 100))]);
     }
 
     /**

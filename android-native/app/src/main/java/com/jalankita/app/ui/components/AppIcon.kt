@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Info
@@ -68,6 +69,8 @@ object AppIcon {
     val Gallery: ImageVector = Icons.Filled.PhotoLibrary               // gallery
     val AddPhoto: ImageVector = Icons.Filled.AddAPhoto                 // add_a_photo → Camera
     // ── Dashboard petugas (replikasi home.tsx + BottomNav) ────────────────
+    // history → riwayat inspeksi petugas
+    val History: ImageVector = Icons.Filled.History
     val Home: ImageVector = Icons.Filled.Home                          // home
     val Assignment: ImageVector = Icons.Filled.Assignment              // assignment
     val Map: ImageVector = Icons.Filled.Map                            // map

@@ -100,12 +100,17 @@ fun DeltaTopBar(
     }
 }
 
-/** Tab bawah petugas — port jk/BottomNav.tsx PETUGAS_ITEMS (Beranda/Tugas/Peta/Laporan). */
+/**
+ * Tab bawah petugas — port jk/BottomNav.tsx PETUGAS_ITEMS (Beranda/Tugas/Peta/Laporan)
+ * plus **Riwayat** untuk hasil inspeksi yang sudah dikirim. Tanpa tab ini
+ * petugas tidak punya jalan kembali ke pengukuran yang pernah ia laporkan.
+ */
 enum class PetugasTab(val label: String) {
     BERANDA("Beranda"),
     TUGAS("Tugas"),
     PETA("Peta"),
     LAPORAN("Laporan"),
+    RIWAYAT("Riwayat"),
 }
 
 @Composable
@@ -125,6 +130,7 @@ fun PetugasBottomNav(
         TabItem(PetugasTab.TUGAS, AppIcon.Assignment, selected, onSelect, Modifier.weight(1f))
         TabItem(PetugasTab.PETA, AppIcon.Map, selected, onSelect, Modifier.weight(1f))
         TabItem(PetugasTab.LAPORAN, AppIcon.Description, selected, onSelect, Modifier.weight(1f))
+        TabItem(PetugasTab.RIWAYAT, AppIcon.History, selected, onSelect, Modifier.weight(1f))
     }
 }
 
@@ -162,6 +168,10 @@ private fun TabItem(
             text = tab.label,
             color = if (active) BrandBlue else TextMuted,
             fontSize = 12.sp,
+            // 5 tab (setelah Riwayat ditambahkan) → label wajib satu baris,
+            // kalau tidak "Beranda" terbelah di layar sempit.
+            maxLines = 1,
+            softWrap = false,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
         )
     }

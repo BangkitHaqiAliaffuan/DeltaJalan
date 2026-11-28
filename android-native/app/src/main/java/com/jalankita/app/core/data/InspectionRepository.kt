@@ -30,8 +30,16 @@ class InspectionRepository @Inject constructor(
      */
     private fun Double.toPlainBody() = String.format(Locale.ROOT, "%.2f", this).toRequestBody(textMedia)
 
-    suspend fun getTasks(date: String? = null): DashboardResult<InspectionTaskPage> = runInspection {
-        api.inspectionTasks(date = date?.takeIf { it.isNotBlank() }).data ?: throw Exception("Tugas inspeksi tidak tersedia.")
+    suspend fun getTasks(
+        date: String? = null,
+        status: String? = null,
+        page: Int? = null,
+    ): DashboardResult<InspectionTaskPage> = runInspection {
+        api.inspectionTasks(
+            date = date?.takeIf { it.isNotBlank() },
+            status = status?.takeIf { it.isNotBlank() },
+            page = page?.takeIf { it > 0 },
+        ).data ?: throw Exception("Tugas inspeksi tidak tersedia.")
     }
 
     suspend fun getTask(id: String): DashboardResult<InspectionAssignmentDto> = runInspection {
