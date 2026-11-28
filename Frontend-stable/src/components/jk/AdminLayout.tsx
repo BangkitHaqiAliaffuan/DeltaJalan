@@ -2,50 +2,10 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { Icon } from "@/components/jk/Icon";
 import { NotificationBell } from "@/components/jk/NotificationBell";
 import { ConfirmDialog } from "@/components/jk/ConfirmDialog";
+import { ADMIN_MENU, getAdminPageTitle } from "@/components/jk/admin/adminNav";
 import { clearAuth } from "@/lib/auth";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/lib/AuthContext";
-
-/**
- * Judul halaman per rute admin.
- *
- * Header sebelumnya kosong (hanya tombol menu, bell, avatar) sehingga admin
- * tidak punya indikator halaman aktif selain highlight sidebar.
- */
-const PAGE_TITLES: Record<string, string> = {
-  "/admin/dashboard": "Dashboard",
-  "/admin/users": "Manajemen User",
-  "/admin/teams": "Tim Satgas",
-  "/admin/reports": "Semua Laporan",
-  "/admin/pci": "PCI Dashboard",
-  "/admin/export": "Export Laporan",
-  "/admin/activity": "Aktivitas Sistem",
-  "/admin/config": "Pengaturan Sistem",
-};
-
-const ADMIN_MENU = [
-  {
-    section: "Manajemen",
-    items: [
-      { icon: "dashboard", label: "Dashboard", to: "/admin/dashboard" },
-      { icon: "people", label: "User", to: "/admin/users" },
-      { icon: "groups", label: "Tim Satgas", to: "/admin/teams" },
-      { icon: "description", label: "Laporan", to: "/admin/reports" },
-    ],
-  },
-  {
-    section: "Pemantauan",
-    items: [{ icon: "road", label: "PCI", to: "/admin/pci" }],
-  },
-  {
-    section: "Sistem",
-    items: [
-      { icon: "file_download", label: "Export", to: "/admin/export" },
-      { icon: "history", label: "Aktivitas", to: "/admin/activity" },
-      { icon: "settings", label: "Pengaturan", to: "/admin/config" },
-    ],
-  },
-];
 
 export function AdminLayout({ children }: { children?: ReactNode }) {
   const { pathname } = useLocation();
@@ -53,7 +13,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [konfirmasiKeluar, setKonfirmasiKeluar] = useState(false);
   // Rute tak dikenal (mis. sub-halaman baru) tetap menampilkan "Admin" daripada kosong.
-  const judulHalaman = PAGE_TITLES[pathname] ?? "Admin";
+  const judulHalaman = getAdminPageTitle(pathname);
 
   useEffect(() => {
     if (!user || user.role !== "admin") {
@@ -87,6 +47,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
           </div>
           <button
             onClick={() => setSidebarOpen(false)}
+            aria-label="Tutup menu navigasi"
             className="md:hidden text-white/60 hover:text-white"
           >
             <Icon name="close" className="!text-[22px]" />
@@ -113,7 +74,11 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                           : "text-white/70 hover:bg-white/10 hover:text-white"
                       }`}
                     >
-                      <Icon name={item.icon} className="!text-[22px]" filled={active} />
+                      <Icon
+                        name={item.icon}
+                        className="!text-[22px]"
+                        fill={active ? "currentColor" : "none"}
+                      />
                       <span className="text-body-sm font-body-sm font-medium">{item.label}</span>
                     </Link>
                   );
@@ -177,7 +142,8 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
         <header className="sticky top-0 z-30 bg-white border-b border-[#E2E8F0] px-4 md:px-6 h-14 flex items-center gap-3 shrink-0">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="md:hidden text-[#475569] hover:text-[#0F172A] -ml-1 w-9 h-9 flex items-center justify-center rounded-lg hover:bg-[#F1F5F9] transition-colors"
+            aria-label="Buka menu navigasi"
+            className="md:hidden text-[#475569] hover:text-[#0F172A] -ml-1 w-10 h-10 flex items-center justify-center rounded-lg hover:bg-[#F1F5F9] transition-colors"
           >
             <Icon name="menu" className="!text-[22px]" />
           </button>
@@ -190,7 +156,7 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
               <Icon name="chevron_right" className="!text-[14px]" />
               <span className="text-[#64748B]">{judulHalaman}</span>
             </nav>
-            <h1 className="font-headline-sm text-headline-sm font-semibold text-[#0F172A] truncate leading-tight">
+            <h1 className="md:hidden font-headline-sm text-headline-sm font-semibold text-[#0F172A] truncate leading-tight">
               {judulHalaman}
             </h1>
           </div>

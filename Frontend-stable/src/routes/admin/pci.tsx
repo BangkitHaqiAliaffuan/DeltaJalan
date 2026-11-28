@@ -1,13 +1,25 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Icon } from "@/components/jk/Icon";
 import { AdminLayout } from "@/components/jk/AdminLayout";
+import { AdminPageHeader } from "@/components/jk/admin/AdminPageHeader";
+import { TableShell } from "@/components/jk/admin/TableShell";
+import { TableEmptyRow, TableErrorRow, TableSkeletonRows } from "@/components/jk/admin/TableStates";
+import {
+  TABLE_HEAD_ROW,
+  TABLE_ROW,
+  TD,
+  TD_NOWRAP,
+  TH_LEFT,
+  TH_RIGHT,
+} from "@/components/jk/admin/tableStyles";
 import { requireAdmin } from "@/lib/adminGuard";
 import { getToken } from "@/lib/auth";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PciCard } from "@/components/jk/PciCard";
-import { pciColor, pciConditionLabel, pciDotColor } from "@/lib/pci";
+import { pciColor, pciConditionLabel } from "@/lib/pci";
 import { apiFetch } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 
 export const Route = createFileRoute("/admin/pci")({
   component: RouteComponent,
@@ -88,14 +100,7 @@ function AdminPciDashboard() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-headline-md font-headline-md font-bold text-[#0F172A]">
-          PCI Dashboard
-        </h1>
-        <p className="text-body-sm font-body-sm text-[#64748B] mt-1">
-          Indeks Kondisi Jalan (Pavement Condition Index) Kab. Sidoarjo
-        </p>
-      </div>
+      <AdminPageHeader description="Indeks Kondisi Jalan (Pavement Condition Index) Kab. Sidoarjo" />
 
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
@@ -140,142 +145,174 @@ function AdminPciDashboard() {
         </div>
       ) : null}
 
-      <div className="bg-white border border-[#E2E8F0] rounded-xl mb-6">
-        <div className="px-4 py-4 border-b border-[#E2E8F0]">
-          <h2 className="text-body-md font-body-md font-bold text-[#0F172A]">Per Kecamatan</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-body-sm font-body-sm">
-            <thead>
-              <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
-                <th className="text-left py-3 px-4 font-semibold text-[#475569]">Kecamatan</th>
-                <th className="text-right py-3 px-4 font-semibold text-[#475569]">Rata-rata PCI</th>
-                <th className="text-right py-3 px-4 font-semibold text-[#475569]">Min</th>
-                <th className="text-right py-3 px-4 font-semibold text-[#475569]">Max</th>
-                <th className="text-right py-3 px-4 font-semibold text-[#475569]">Total</th>
-                <th className="text-right py-3 px-4 font-semibold text-[#475569]">Kritis</th>
-              </tr>
-            </thead>
-            <tbody>
-              {districts.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-[#64748B]">
-                    Belum ada data PCI per kecamatan.
+      <div className="mb-6">
+        <TableShell
+          label="PCI per kecamatan"
+          minWidth={640}
+          isFetching={overviewQuery.isFetching && !overviewQuery.isPending}
+          toolbar={
+            <h2 className="text-body-md font-body-md font-bold text-[#0F172A]">Per Kecamatan</h2>
+          }
+        >
+          <thead>
+            <tr className={TABLE_HEAD_ROW}>
+              <th scope="col" className={TH_LEFT}>
+                Kecamatan
+              </th>
+              <th scope="col" className={`${TH_RIGHT} whitespace-nowrap`}>
+                Rata-rata PCI
+              </th>
+              <th scope="col" className={TH_RIGHT}>
+                Min
+              </th>
+              <th scope="col" className={TH_RIGHT}>
+                Max
+              </th>
+              <th scope="col" className={TH_RIGHT}>
+                Total
+              </th>
+              <th scope="col" className={TH_RIGHT}>
+                Kritis
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {overviewQuery.isPending ? (
+              <TableSkeletonRows cols={6} rows={5} />
+            ) : overviewQuery.isError ? (
+              <TableErrorRow colSpan={6} onRetry={() => overviewQuery.refetch()} />
+            ) : districts.length === 0 ? (
+              <TableEmptyRow
+                colSpan={6}
+                title="Belum ada data PCI"
+                description="Data PCI per kecamatan akan muncul setelah laporan dianalisis."
+              />
+            ) : (
+              districts.map((d) => (
+                <tr key={d.district} className={TABLE_ROW}>
+                  <td className={`${TD} text-[#0F172A] font-medium`}>{d.district}</td>
+                  <td className={`${TD} text-right`}>
+                    <span
+                      className="text-body-sm font-body-sm font-semibold"
+                      style={{ color: pciColor(d.avg_pci) }}
+                    >
+                      {Number(d.avg_pci).toFixed(1)}
+                    </span>
+                    <span className="ml-1.5 text-label-sm font-label-sm text-[#64748B]">
+                      ({pciConditionLabel(d.avg_pci)})
+                    </span>
+                  </td>
+                  <td className={`${TD} text-right text-[#64748B]`}>
+                    {Number(d.min_pci).toFixed(1)}
+                  </td>
+                  <td className={`${TD} text-right text-[#64748B]`}>
+                    {Number(d.max_pci).toFixed(1)}
+                  </td>
+                  <td className={`${TD} text-right text-[#0F172A]`}>{d.total}</td>
+                  <td className={`${TD} text-right`}>
+                    <span
+                      className={`text-label-sm font-label-sm font-semibold px-2 py-0.5 rounded ${d.kritis > 0 ? "bg-red-50 text-red-700" : "text-[#64748B]"}`}
+                    >
+                      {d.kritis}
+                    </span>
                   </td>
                 </tr>
-              ) : (
-                districts.map((d) => (
-                  <tr
-                    key={d.district}
-                    className="border-b border-[#E2E8F0] last:border-0 hover:bg-[#F8FAFC]"
-                  >
-                    <td className="py-3 px-4 text-[#0F172A] font-medium">{d.district}</td>
-                    <td className="py-3 px-4 text-right">
-                      <span
-                        className="text-body-sm font-body-sm font-semibold"
-                        style={{ color: pciColor(d.avg_pci) }}
-                      >
-                        {Number(d.avg_pci).toFixed(1)}
-                      </span>
-                      <span className="ml-1.5 text-label-sm font-label-sm text-[#64748B]">
-                        ({pciConditionLabel(d.avg_pci)})
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right text-[#64748B]">
-                      {Number(d.min_pci).toFixed(1)}
-                    </td>
-                    <td className="py-3 px-4 text-right text-[#64748B]">
-                      {Number(d.max_pci).toFixed(1)}
-                    </td>
-                    <td className="py-3 px-4 text-right text-[#0F172A]">{d.total}</td>
-                    <td className="py-3 px-4 text-right">
-                      <span
-                        className={`text-label-sm font-label-sm font-semibold px-2 py-0.5 rounded ${d.kritis > 0 ? "bg-red-50 text-red-700" : "text-[#64748B]"}`}
-                      >
-                        {d.kritis}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+              ))
+            )}
+          </tbody>
+        </TableShell>
       </div>
 
-      <div className="bg-white border border-[#E2E8F0] rounded-xl">
-        <div className="px-4 py-4 border-b border-[#E2E8F0]">
+      <TableShell
+        label="Laporan kritis"
+        minWidth={820}
+        isFetching={kritisQuery.isFetching && !kritisQuery.isPending}
+        toolbar={
           <h2 className="text-body-md font-body-md font-bold text-[#0F172A]">
             Laporan Kritis (PCI &le; 40)
           </h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-body-sm font-body-sm">
-            <thead>
-              <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
-                <th className="text-left py-3 px-4 font-semibold text-[#475569]">Kode</th>
-                <th className="text-left py-3 px-4 font-semibold text-[#475569]">Ruas Jalan</th>
-                <th className="text-left py-3 px-4 font-semibold text-[#475569]">Kecamatan</th>
-                <th className="text-right py-3 px-4 font-semibold text-[#475569]">PCI</th>
-                <th className="text-right py-3 px-4 font-semibold text-[#475569]">Status</th>
-                <th className="text-right py-3 px-4 font-semibold text-[#475569]">Tanggal</th>
-                <th className="text-right py-3 px-4 font-semibold text-[#475569]">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {!kritisData || kritisData.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-[#64748B]">
-                    Tidak ada laporan kritis.
-                  </td>
-                </tr>
-              ) : (
-                kritisData.map((r) => (
-                  <tr
-                    key={r.id}
-                    className="border-b border-[#E2E8F0] last:border-0 hover:bg-[#F8FAFC]"
+        }
+      >
+        <thead>
+          <tr className={TABLE_HEAD_ROW}>
+            <th scope="col" className={`${TH_LEFT} whitespace-nowrap`}>
+              Kode
+            </th>
+            <th scope="col" className={TH_LEFT}>
+              Ruas Jalan
+            </th>
+            <th scope="col" className={TH_LEFT}>
+              Kecamatan
+            </th>
+            <th scope="col" className={`${TH_RIGHT} whitespace-nowrap`}>
+              PCI
+            </th>
+            <th scope="col" className={TH_RIGHT}>
+              Status
+            </th>
+            <th scope="col" className={`${TH_RIGHT} whitespace-nowrap`}>
+              Tanggal
+            </th>
+            <th scope="col" className={TH_RIGHT}>
+              Aksi
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {kritisQuery.isPending ? (
+            <TableSkeletonRows cols={7} rows={5} />
+          ) : kritisQuery.isError ? (
+            <TableErrorRow colSpan={7} onRetry={() => kritisQuery.refetch()} />
+          ) : !kritisData || kritisData.length === 0 ? (
+            <TableEmptyRow
+              colSpan={7}
+              title="Tidak ada laporan kritis"
+              description="Semua laporan yang dianalisis memiliki PCI di atas 40."
+            />
+          ) : (
+            kritisData.map((r) => (
+              <tr key={r.id} className={TABLE_ROW}>
+                <td
+                  className={`${TD_NOWRAP} font-id-code text-label-sm font-label-sm font-semibold`}
+                >
+                  <Link
+                    to="/detail-report"
+                    search={{ reportId: r.id }}
+                    className="text-[#1A4F8A] hover:underline"
+                    title={`Buka ${r.report_code}`}
                   >
-                    <td className="py-3 px-4 font-id-code text-label-sm font-label-sm font-semibold">
-                      <Link
-                        to="/detail-report"
-                        search={{ reportId: r.id }}
-                        className="text-[#1A4F8A] hover:underline"
-                        title={`Buka ${r.report_code}`}
-                      >
-                        {r.report_code}
-                      </Link>
-                    </td>
-                    <td className="py-3 px-4 text-[#0F172A]">{r.road_name}</td>
-                    <td className="py-3 px-4 text-[#64748B]">{r.district}</td>
-                    <td className="py-3 px-4 text-right">
-                      <span
-                        className="text-body-sm font-body-sm font-bold"
-                        style={{ color: pciColor(r.pci_score) }}
-                      >
-                        {Number(r.pci_score).toFixed(1)}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right">{r.status}</td>
-                    <td className="py-3 px-4 text-right text-[#64748B]">
-                      {r.created_at ? r.created_at.slice(0, 10) : "—"}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <Link
-                        to="/detail-report"
-                        search={{ reportId: r.id }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] px-2.5 py-1 text-label-sm font-label-sm font-semibold text-[#1A4F8A] hover:bg-[#E8F0FA] transition-colors"
-                      >
-                        <Icon name="open_in_new" className="!text-[14px]" />
-                        Tinjau Laporan
-                      </Link>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                    {r.report_code}
+                  </Link>
+                </td>
+                <td className={`${TD} text-[#0F172A]`}>{r.road_name}</td>
+                <td className={`${TD} text-[#64748B]`}>{r.district}</td>
+                <td className={`${TD} text-right`}>
+                  <span
+                    className="text-body-sm font-body-sm font-bold"
+                    style={{ color: pciColor(r.pci_score) }}
+                  >
+                    {Number(r.pci_score).toFixed(1)}
+                  </span>
+                </td>
+                <td className={`${TD} text-right`}>{r.status}</td>
+                <td className={`${TD_NOWRAP} text-right text-[#64748B]`}>
+                  {formatDate(r.created_at, { short: true })}
+                </td>
+                <td className={`${TD} text-right`}>
+                  <Link
+                    to="/detail-report"
+                    search={{ reportId: r.id }}
+                    className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#E2E8F0] px-2.5 py-1 text-label-sm font-label-sm font-semibold text-[#1A4F8A] transition-colors hover:bg-[#E8F0FA]"
+                  >
+                    <Icon name="open_in_new" className="!text-[14px]" />
+                    Tinjau Laporan
+                  </Link>
+                </td>
+              </tr>
+            ))
+          )}
+        </tbody>
+      </TableShell>
     </div>
   );
 }

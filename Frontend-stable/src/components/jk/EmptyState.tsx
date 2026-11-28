@@ -17,6 +17,8 @@ interface EmptyStateProps {
   description?: string;
   action?: EmptyStateAction;
   className?: string;
+  /** Versi ringkas untuk dipakai di dalam sel tabel. */
+  compact?: boolean;
 }
 
 export function EmptyState({
@@ -25,10 +27,11 @@ export function EmptyState({
   description,
   action,
   className = "",
+  compact = false,
 }: EmptyStateProps) {
   return (
     <div
-      className={`flex flex-col items-center justify-center py-16 px-6 text-center ${className}`}
+      className={`flex flex-col items-center justify-center px-6 text-center ${compact ? "py-10" : "py-16"} ${className}`}
       role="status"
       aria-label={title}
     >

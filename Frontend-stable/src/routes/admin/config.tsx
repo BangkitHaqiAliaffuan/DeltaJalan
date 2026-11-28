@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Icon } from "@/components/jk/Icon";
 import { AdminLayout } from "@/components/jk/AdminLayout";
+import { AdminPageHeader } from "@/components/jk/admin/AdminPageHeader";
 import { requireAdmin } from "@/lib/adminGuard";
 import { getToken } from "@/lib/auth";
 import { useState, useEffect } from "react";
@@ -95,14 +96,7 @@ function AdminConfig() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-headline-md font-headline-md font-bold text-[#0F172A]">
-          Pengaturan Sistem
-        </h1>
-        <p className="text-body-sm font-body-sm text-[#64748B] mt-1">
-          Konfigurasi parameter dan threshold sistem
-        </p>
-      </div>
+      <AdminPageHeader description="Konfigurasi parameter dan threshold sistem" />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-white rounded-xl border border-[#E2E8F0] p-5">

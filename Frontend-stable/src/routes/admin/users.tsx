@@ -2,13 +2,23 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Icon } from "@/components/jk/Icon";
 import { AdminLayout } from "@/components/jk/AdminLayout";
 import { ModalBase } from "@/components/jk/ModalBase";
-import { EmptyState } from "@/components/jk/EmptyState";
-import { SkeletonTableRow } from "@/components/jk/Skeleton";
+import { AdminPageHeader } from "@/components/jk/admin/AdminPageHeader";
+import { TableShell } from "@/components/jk/admin/TableShell";
+import { TableEmptyRow, TableErrorRow, TableSkeletonRows } from "@/components/jk/admin/TableStates";
+import { TablePagination } from "@/components/jk/admin/TablePagination";
+import {
+  TABLE_HEAD_ROW,
+  TABLE_ROW,
+  TD,
+  TH_LEFT,
+  TH_RIGHT,
+} from "@/components/jk/admin/tableStyles";
 import { requireAdmin } from "@/lib/adminGuard";
 import { getToken } from "@/lib/auth";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/users")({
   component: RouteComponent,
@@ -29,6 +39,7 @@ const ROLE_VARIANTS: Record<string, string> = {
   supervisor: "bg-blue-50 text-blue-600 border border-blue-200",
   petugas_eksekusi: "bg-orange-50 text-orange-600 border border-orange-200",
   petugas: "bg-emerald-50 text-emerald-600 border border-emerald-200",
+  warga: "bg-slate-50 text-slate-600 border border-slate-200",
 };
 
 function RouteComponent() {
@@ -81,226 +92,220 @@ function AdminUsers() {
   const lastPage: number = usersQuery.data?.last_page ?? 1;
   const from = totalUsers === 0 ? 0 : (page - 1) * 20 + 1;
   const to = Math.min(page * 20, totalUsers);
+  const hasFilter = Boolean(search || roleFilter);
 
   const banMut = useMutation({
-    mutationFn: ({ id, ban }: { id: number; ban: boolean }) =>
-      apiFetch(`/api/users/${id}/ban`, {
+    mutationFn: async ({ id, ban }: { id: number; ban: boolean }) => {
+      const res = await apiFetch(`/api/users/${id}/ban`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ ban }),
-      }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.message ?? "Gagal memperbarui status pengguna.");
+      }
+      return res.json().catch(() => null);
+    },
     onSuccess: () => {
+      toast.success("Status pengguna diperbarui.");
       qc.invalidateQueries({ queryKey: ["admin-users"] });
       setBanTarget(null);
     },
+    onError: (error: Error) => toast.error(error.message),
   });
 
   const deleteMut = useMutation({
-    mutationFn: (id: number) =>
-      apiFetch(`/api/users/${id}`, {
+    mutationFn: async (id: number) => {
+      const res = await apiFetch(`/api/users/${id}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
-      }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.message ?? "Gagal menghapus pengguna.");
+      }
+      return res.json().catch(() => null);
+    },
     onSuccess: () => {
+      toast.success("Pengguna berhasil dihapus.");
       qc.invalidateQueries({ queryKey: ["admin-users"] });
       setDeleteId(null);
     },
+    onError: (error: Error) => toast.error(error.message),
   });
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-headline-md font-headline-md font-bold text-[#0F172A]">
-            Manajemen User
-          </h1>
-          <p className="text-body-sm font-body-sm text-[#64748B] mt-1">
-            Kelola akun pengguna sistem
-          </p>
-        </div>
-      </div>
+      <AdminPageHeader description="Kelola akun pengguna sistem" />
 
-      <div className="bg-white rounded-xl border border-[#E2E8F0]">
-        <div className="p-4 border-b border-[#E2E8F0] flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Icon
-              name="search"
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8] !text-[18px]"
-            />
-            <input
-              value={search}
+      <TableShell
+        label="Daftar pengguna"
+        minWidth={720}
+        isFetching={usersQuery.isFetching && !usersQuery.isPending}
+        footer={
+          <TablePagination
+            page={page}
+            lastPage={lastPage}
+            total={totalUsers}
+            from={from}
+            to={to}
+            onPageChange={setPage}
+            itemLabel="pengguna"
+          />
+        }
+        toolbar={
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="relative flex-1">
+              <Icon
+                name="search"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8] !text-[18px]"
+              />
+              <input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Cari nama atau email..."
+                aria-label="Cari pengguna"
+                className="w-full h-10 md:h-9 pl-9 pr-3 border border-[#E2E8F0] rounded-lg text-body-sm font-body-sm focus:outline-none focus:ring-2 focus:ring-[#1A4F8A]/20 focus:border-[#1A4F8A]"
+              />
+            </div>
+            <select
+              value={roleFilter}
               onChange={(e) => {
-                setSearch(e.target.value);
+                setRoleFilter(e.target.value);
                 setPage(1);
               }}
-              placeholder="Cari nama atau email..."
-              className="w-full h-9 pl-9 pr-3 border border-[#E2E8F0] rounded-lg text-body-sm font-body-sm focus:outline-none focus:ring-2 focus:ring-[#1A4F8A]/20 focus:border-[#1A4F8A]"
-            />
+              aria-label="Filter role"
+              className="h-10 md:h-9 px-3 border border-[#E2E8F0] rounded-lg text-body-sm font-body-sm focus:outline-none focus:ring-2 focus:ring-[#1A4F8A]/20"
+            >
+              <option value="">Semua Role</option>
+              <option value="petugas">Petugas Satgas</option>
+              <option value="supervisor">Supervisor</option>
+              <option value="admin">Admin</option>
+              <option value="warga">Warga</option>
+            </select>
           </div>
-          <select
-            value={roleFilter}
-            onChange={(e) => {
-              setRoleFilter(e.target.value);
-              setPage(1);
-            }}
-            className="h-9 px-3 border border-[#E2E8F0] rounded-lg text-body-sm font-body-sm focus:outline-none focus:ring-2 focus:ring-[#1A4F8A]/20"
-          >
-            <option value="">Semua Role</option>
-            <option value="petugas">Petugas Satgas</option>
-            <option value="supervisor">Supervisor</option>
-            <option value="admin">Admin</option>
-          </select>
-        </div>
-        <div className="overflow-x-auto">
+        }
+      >
+        <thead>
+          <tr className={TABLE_HEAD_ROW}>
+            <th scope="col" className={TH_LEFT}>
+              Nama
+            </th>
+            <th scope="col" className={TH_LEFT}>
+              Email
+            </th>
+            <th scope="col" className={TH_LEFT}>
+              Role
+            </th>
+            <th scope="col" className={TH_LEFT}>
+              Wilayah / Tim Satgas
+            </th>
+            <th scope="col" className={TH_LEFT}>
+              Status
+            </th>
+            <th scope="col" className={TH_RIGHT}>
+              Aksi
+            </th>
+          </tr>
+        </thead>
+        <tbody>
           {usersQuery.isPending ? (
-            <table className="w-full text-body-sm font-body-sm" aria-busy="true" aria-live="polite">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
-                  <th className="text-left py-3 px-4 font-semibold text-[#475569]">Nama</th>
-                  <th className="text-left py-3 px-4 font-semibold text-[#475569]">Email</th>
-                  <th className="text-left py-3 px-4 font-semibold text-[#475569]">Role</th>
-                  <th className="text-left py-3 px-4 font-semibold text-[#475569]">
-                    Wilayah / Tim Satgas
-                  </th>
-                  <th className="text-left py-3 px-4 font-semibold text-[#475569]">Status</th>
-                  <th className="text-right py-3 px-4 font-semibold text-[#475569]">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {/* Kerangka 5 baris: header tabel tetap tampil agar tata letak tidak bergeser. */}
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <SkeletonTableRow key={i} cols={6} />
-                ))}
-              </tbody>
-            </table>
+            <TableSkeletonRows cols={6} rows={5} />
           ) : usersQuery.isError ? (
-            <EmptyState
-              icon="cloud_off"
+            <TableErrorRow
+              colSpan={6}
+              onRetry={() => usersQuery.refetch()}
               title="Gagal memuat data pengguna"
-              description="Periksa koneksi Anda, lalu coba lagi."
-              action={{ label: "Coba Lagi", onClick: () => void usersQuery.refetch() }}
             />
+          ) : users.length === 0 ? (
+            hasFilter ? (
+              <TableEmptyRow
+                colSpan={6}
+                icon="search_off"
+                title="Tidak ada hasil"
+                description="Tidak ada pengguna yang cocok dengan filter. Coba ubah atau reset filter."
+                action={{
+                  label: "Reset filter",
+                  onClick: () => {
+                    setSearch("");
+                    setRoleFilter("");
+                    setPage(1);
+                  },
+                }}
+              />
+            ) : (
+              <TableEmptyRow
+                colSpan={6}
+                title="Belum ada pengguna"
+                description="Akun pengguna akan muncul di sini."
+              />
+            )
           ) : (
-            <table className="w-full text-body-sm font-body-sm">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
-                  <th className="text-left py-3 px-4 font-semibold text-[#475569]">Nama</th>
-                  <th className="text-left py-3 px-4 font-semibold text-[#475569]">Email</th>
-                  <th className="text-left py-3 px-4 font-semibold text-[#475569]">Role</th>
-                  <th className="text-left py-3 px-4 font-semibold text-[#475569]">
-                    Wilayah / Tim Satgas
-                  </th>
-                  <th className="text-left py-3 px-4 font-semibold text-[#475569]">Status</th>
-                  <th className="text-right py-3 px-4 font-semibold text-[#475569]">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-[#64748B]">
-                      Tidak ada pengguna.
-                    </td>
-                  </tr>
-                ) : (
-                  users.map((u) => {
-                    const isBanned = u.banned_at != null;
-                    return (
-                      <tr
-                        key={u.id}
-                        className={`border-b border-[#E2E8F0] last:border-0 hover:bg-[#F8FAFC] ${isBanned ? "opacity-60" : ""}`}
+            users.map((u) => {
+              const isBanned = u.banned_at != null;
+              return (
+                <tr key={u.id} className={`${TABLE_ROW} ${isBanned ? "opacity-60" : ""}`}>
+                  <td className={TD}>
+                    <span className="font-medium text-[#0F172A]">{u.name}</span>
+                  </td>
+                  <td className={`${TD} text-[#64748B]`}>{u.email}</td>
+                  <td className={TD}>
+                    <span
+                      className={`text-label-sm font-label-sm font-semibold px-2 py-0.5 rounded ${ROLE_VARIANTS[u.role] ?? "bg-gray-50 text-gray-600"}`}
+                    >
+                      {ROLE_LABEL[u.role] ?? u.role}
+                    </span>
+                  </td>
+                  <td className={`${TD} text-[#64748B]`}>{u.wilayah ?? u.team_name ?? "-"}</td>
+                  <td className={TD}>
+                    {isBanned ? (
+                      <span className="text-label-sm font-label-sm font-semibold px-2 py-0.5 rounded bg-red-50 text-red-600">
+                        Dinonaktifkan
+                      </span>
+                    ) : (
+                      <span className="text-label-sm font-label-sm font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-600">
+                        Aktif
+                      </span>
+                    )}
+                  </td>
+                  <td className={`${TD} text-right`}>
+                    <div className="flex items-center justify-end gap-1">
+                      {isBanned ? (
+                        <button
+                          onClick={() => setBanTarget({ id: u.id, name: u.name, banned: false })}
+                          aria-label={`Aktifkan kembali akun ${u.name}`}
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#16A34A] transition-colors hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A4F8A] focus-visible:ring-offset-2"
+                        >
+                          <Icon name="check_circle" className="!text-[18px]" />
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => setBanTarget({ id: u.id, name: u.name, banned: true })}
+                          aria-label={`Nonaktifkan akun ${u.name}`}
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#E11D48] transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A4F8A] focus-visible:ring-offset-2"
+                        >
+                          <Icon name="block" className="!text-[18px]" />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => setDeleteId(u.id)}
+                        aria-label={`Hapus akun ${u.name}`}
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#E11D48] transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A4F8A] focus-visible:ring-offset-2"
                       >
-                        <td className="py-3 px-4">
-                          <span className="font-medium text-[#0F172A]">{u.name}</span>
-                        </td>
-                        <td className="py-3 px-4 text-[#64748B]">{u.email}</td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`text-label-sm font-label-sm font-semibold px-2 py-0.5 rounded ${ROLE_VARIANTS[u.role] ?? "bg-gray-50 text-gray-600"}`}
-                          >
-                            {ROLE_LABEL[u.role] ?? u.role}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-[#64748B]">
-                          {u.wilayah ?? u.team_name ?? "-"}
-                        </td>
-                        <td className="py-3 px-4">
-                          {isBanned ? (
-                            <span className="text-label-sm font-label-sm font-semibold px-2 py-0.5 rounded bg-red-50 text-red-600">
-                              Dinonaktifkan
-                            </span>
-                          ) : (
-                            <span className="text-label-sm font-label-sm font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-600">
-                              Aktif
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            {isBanned ? (
-                              <button
-                                onClick={() =>
-                                  setBanTarget({ id: u.id, name: u.name, banned: false })
-                                }
-                                className="p-1.5 hover:bg-emerald-50 rounded-lg text-[#16A34A]"
-                                title="Aktifkan kembali"
-                              >
-                                <Icon name="check_circle" className="!text-[18px]" />
-                              </button>
-                            ) : (
-                              <button
-                                onClick={() =>
-                                  setBanTarget({ id: u.id, name: u.name, banned: true })
-                                }
-                                className="p-1.5 hover:bg-red-50 rounded-lg text-[#E11D48]"
-                                title="Nonaktifkan"
-                              >
-                                <Icon name="block" className="!text-[18px]" />
-                              </button>
-                            )}
-                            <button
-                              onClick={() => setDeleteId(u.id)}
-                              className="p-1.5 hover:bg-red-50 rounded-lg text-[#E11D48]"
-                              title="Hapus"
-                            >
-                              <Icon name="delete" className="!text-[18px]" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                        <Icon name="delete" className="!text-[18px]" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })
           )}
-        </div>
-
-        {/* Penghitung + navigasi halaman, konsisten dengan tabel laporan. */}
-        <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-[#E2E8F0]">
-          <p className="text-label-sm font-label-sm text-[#64748B]">
-            Menampilkan {from}–{to} dari {totalUsers} pengguna
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
-              className="px-3 py-1.5 text-label-sm font-label-sm border border-[#E2E8F0] rounded-lg text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-30 disabled:cursor-not-allowed"
-            >
-              Sebelumnya
-            </button>
-            <span className="text-label-sm font-label-sm text-[#64748B]">
-              {page} / {lastPage}
-            </span>
-            <button
-              disabled={page >= lastPage}
-              onClick={() => setPage(page + 1)}
-              className="px-3 py-1.5 text-label-sm font-label-sm border border-[#E2E8F0] rounded-lg text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-30 disabled:cursor-not-allowed"
-            >
-              Selanjutnya
-            </button>
-          </div>
-        </div>
-      </div>
+        </tbody>
+      </TableShell>
 
       {banTarget !== null && (
         <ModalBase

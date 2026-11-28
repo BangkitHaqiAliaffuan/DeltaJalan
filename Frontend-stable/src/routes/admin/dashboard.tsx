@@ -7,7 +7,15 @@ import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { authFetch, type PciOverview } from "@/hooks/useReportQueries";
 import { pciColor, pciConditionLabel } from "@/lib/pci";
-import { EmptyState } from "@/components/jk/EmptyState";
+import { TableShell } from "@/components/jk/admin/TableShell";
+import { TableEmptyRow } from "@/components/jk/admin/TableStates";
+import {
+  TABLE_HEAD_ROW,
+  TABLE_ROW,
+  TD,
+  TH_LEFT,
+  TH_RIGHT,
+} from "@/components/jk/admin/tableStyles";
 
 export const Route = createFileRoute("/admin/dashboard")({
   component: RouteComponent,
@@ -261,9 +269,11 @@ function AdminDashboard() {
       <section className="bg-gradient-to-br from-[#1e40af] to-[#2e68d8] px-4 md:px-6 py-6 text-white -m-4 md:-m-6 mb-6">
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">
+            {/* Sapaan hero bukan judul halaman: <h1> sudah dipegang app bar
+                (mobile) supaya hanya satu <h1> per breakpoint. */}
+            <h2 className="text-xl font-bold tracking-tight">
               {getGreeting(isClient)}, {user?.name ?? "Admin"}
-            </h1>
+            </h2>
             <p className="text-sm text-blue-200 mt-1">
               Ringkasan data laporan kerusakan jalan Kab. Sidoarjo
             </p>
@@ -658,62 +668,60 @@ function AdminDashboard() {
             Kinerja Tim Satgas
           </h2>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="bg-[#F1F5F9] border-b border-[#E2E8F0]">
-                <th className="text-left px-4 py-3 font-label-sm text-label-sm font-semibold text-[#475569] uppercase tracking-wider">
-                  Tim
-                </th>
-                <th className="text-right px-4 py-3 font-label-sm text-label-sm font-semibold text-[#475569] uppercase tracking-wider">
-                  Total
-                </th>
-                <th className="text-right px-4 py-3 font-label-sm text-label-sm font-semibold text-[#475569] uppercase tracking-wider">
-                  Diproses
-                </th>
-                <th className="text-right px-4 py-3 font-label-sm text-label-sm font-semibold text-[#475569] uppercase tracking-wider">
-                  Selesai
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {(uptdList ?? []).length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="p-0">
-                    <EmptyState
-                      icon="groups"
-                      title="Belum ada data Tim Satgas"
-                      description="Buat tim terlebih dahulu agar kinerja per tim bisa dipantau di sini."
-                      action={{ label: "Buat Tim Baru", href: "/admin/teams" }}
-                    />
+        <TableShell label="Kinerja tim satgas" minWidth={480} bare>
+          <thead>
+            <tr className={TABLE_HEAD_ROW}>
+              <th scope="col" className={TH_LEFT}>
+                Tim
+              </th>
+              <th scope="col" className={`${TH_RIGHT} whitespace-nowrap`}>
+                Total
+              </th>
+              <th scope="col" className={`${TH_RIGHT} whitespace-nowrap`}>
+                Diproses
+              </th>
+              <th scope="col" className={`${TH_RIGHT} whitespace-nowrap`}>
+                Selesai
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {(uptdList ?? []).length === 0 ? (
+              <TableEmptyRow
+                colSpan={4}
+                icon="groups"
+                title="Belum ada data Tim Satgas"
+                description="Buat tim terlebih dahulu agar kinerja per tim bisa dipantau di sini."
+                action={{ label: "Buat Tim Baru", href: "/admin/teams" }}
+              />
+            ) : (
+              (uptdList ?? []).map((item) => (
+                <tr key={item.team_id} className={TABLE_ROW}>
+                  <td className={`${TD} px-4 py-3.5`}>
+                    <span className="font-body-sm text-body-sm font-semibold text-[#0F172A]">
+                      {item.team_name}
+                    </span>
+                  </td>
+                  <td
+                    className={`${TD} px-4 py-3.5 text-right font-body-sm text-body-sm text-[#0F172A] font-medium`}
+                  >
+                    {item.total.toLocaleString()}
+                  </td>
+                  <td
+                    className={`${TD} px-4 py-3.5 text-right font-body-sm text-body-sm text-[#F97316] font-medium`}
+                  >
+                    {item.sedang_diperbaiki}
+                  </td>
+                  <td
+                    className={`${TD} px-4 py-3.5 text-right font-body-sm text-body-sm text-[#10B981] font-medium`}
+                  >
+                    {item.selesai}
                   </td>
                 </tr>
-              ) : (
-                (uptdList ?? []).map((item) => (
-                  <tr
-                    key={item.team_id}
-                    className="border-b border-[#E2E8F0] last:border-b-0 hover:bg-[#F8FAFC] transition-colors"
-                  >
-                    <td className="px-4 py-3.5">
-                      <span className="font-body-sm text-body-sm font-semibold text-[#0F172A]">
-                        {item.team_name}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-body-sm text-body-sm text-[#0F172A] font-medium">
-                      {item.total.toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-body-sm text-body-sm text-[#F97316] font-medium">
-                      {item.sedang_diperbaiki}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-body-sm text-body-sm text-[#10B981] font-medium">
-                      {item.selesai}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+              ))
+            )}
+          </tbody>
+        </TableShell>
       </div>
     </div>
   );

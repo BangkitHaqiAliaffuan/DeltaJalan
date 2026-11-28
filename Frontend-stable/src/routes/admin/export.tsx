@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Icon } from "@/components/jk/Icon";
 import { AdminLayout } from "@/components/jk/AdminLayout";
+import { AdminPageHeader } from "@/components/jk/admin/AdminPageHeader";
 import { requireAdmin } from "@/lib/adminGuard";
 import { getToken } from "@/lib/auth";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
+import { Skeleton } from "@/components/jk/Skeleton";
 
 export const Route = createFileRoute("/admin/export")({
   component: RouteComponent,
@@ -137,14 +139,7 @@ function AdminExport() {
           </button>
         </div>
       )}
-      <div className="mb-6">
-        <h1 className="text-headline-md font-headline-md font-bold text-[#0F172A]">
-          Export Laporan
-        </h1>
-        <p className="text-body-sm font-body-sm text-[#64748B] mt-1">
-          Download laporan bulanan dalam format Excel atau PDF
-        </p>
-      </div>
+      <AdminPageHeader description="Download laporan bulanan dalam format Excel atau PDF" />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-white rounded-xl border border-[#E2E8F0] p-5">
@@ -216,7 +211,16 @@ function AdminExport() {
             Preview Ringkasan
           </h2>
           {statsQuery.isPending ? (
-            <div className="text-body-sm font-body-sm text-[#64748B]">Memuat data...</div>
+            // Kerangka baris, bukan teks "Memuat data..." polos: tata letak tidak
+            // bergeser saat angka datang (DoD §8.3 poin 3).
+            <div className="space-y-3" aria-busy="true" aria-live="polite">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-3 w-28" height={12} />
+                  <Skeleton className="h-3 w-16" height={12} />
+                </div>
+              ))}
+            </div>
           ) : (
             <div className="space-y-3 text-body-sm font-body-sm">
               {(d
