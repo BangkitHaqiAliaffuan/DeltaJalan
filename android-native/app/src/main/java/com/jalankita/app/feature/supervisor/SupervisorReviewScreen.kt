@@ -3,8 +3,6 @@ package com.jalankita.app.feature.supervisor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +50,10 @@ import com.jalankita.app.feature.supervisor.components.queueDeadlineText
 import com.jalankita.app.feature.home.components.EmptyState
 import com.jalankita.app.feature.home.components.SkeletonCard
 import com.jalankita.app.ui.components.AppIcon
+import com.jalankita.app.feature.home.components.BadgeSize
+import com.jalankita.app.feature.home.components.StatusBadge
+import com.jalankita.app.ui.components.FilterDropdown
+import com.jalankita.app.ui.components.FilterOption
 import com.jalankita.app.ui.components.JkDialog
 import com.jalankita.app.ui.components.JkDialogTextButton
 import com.jalankita.app.ui.components.PhotoViewerDialog
@@ -122,12 +124,18 @@ fun SupervisorReviewScreen(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                        FilterChip("Semua", vm.filterSource == null) { vm.applySourceFilter(null) }
-                        FilterChip("Petugas", vm.filterSource == "petugas") { vm.applySourceFilter("petugas") }
-                        FilterChip("Warga", vm.filterSource == "warga") { vm.applySourceFilter("warga") }
-                        FilterChip("Telegram", vm.filterSource == "telegram") { vm.applySourceFilter("telegram") }
-                    }
+                    // Filter sumber berbentuk dropdown (dulu empat chip yang harus digeser).
+                    FilterDropdown(
+                        judul = "Sumber",
+                        opsi = listOf(
+                            FilterOption("", "Semua sumber"),
+                            FilterOption("petugas", "Laporan Petugas"),
+                            FilterOption("warga", "Laporan Warga"),
+                            FilterOption("telegram", "Telegram"),
+                        ),
+                        terpilih = vm.filterSource ?: "",
+                        onPilih = { kunci -> vm.applySourceFilter(kunci.ifBlank { null }) },
+                    )
                     Spacer(Modifier.height(10.dp))
                 }
             }
@@ -367,6 +375,10 @@ private fun ReviewQueueRow(
                 }
             }
             Spacer(Modifier.height(2.dp))
+            // Status laporan harus terlihat jelas di baris antrean; sebelumnya
+            // baris ini hanya punya dot tenggat sehingga status tidak terbaca.
+            StatusBadge(raw = report.status, ukuran = BadgeSize.KECIL)
+            Spacer(Modifier.height(2.dp))
             when {
                 isOverdue -> Text("Terlambat!", color = Color(0xFFE11D48), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                 isUrgent -> Text("Mendesak", color = Color(0xFFF59E0B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
@@ -565,23 +577,6 @@ private fun ReviewActionSheet(
     }
 }
 
-@Composable
-private fun FilterChip(label: String, active: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (active) BrandBlue else Color.White)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Text(
-            label,
-            color = if (active) Color.White else TextMuted,
-            fontSize = 12.sp,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-        )
-    }
-}
 
 private fun sourceLabel(source: String?): String = when (source) {
     "warga" -> "Warga"

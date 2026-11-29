@@ -45,6 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jalankita.app.core.network.InspectionResultDto
+import com.jalankita.app.feature.home.components.BadgeSize
+import com.jalankita.app.feature.home.components.StatusBadge
 import com.jalankita.app.core.network.InspectionReviewAction
 import com.jalankita.app.ui.components.AppIcon
 import com.jalankita.app.ui.components.JkDialog
@@ -296,14 +298,10 @@ private fun InspectionReviewCard(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
             )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color(0xFFFEF3C7))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            ) {
-                Text("Menunggu Review", color = Color(0xFF92400E), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            }
+            // Endpoint daftar ini hanya memuat hasil berstatus `submitted`
+            // (NativeInspectionController::pending), jadi labelnya memang
+            // "Menunggu Review" — kini lewat komponen pill bersama.
+            StatusBadge(raw = "Menunggu Review", ukuran = BadgeSize.KECIL)
         }
 
         Text(

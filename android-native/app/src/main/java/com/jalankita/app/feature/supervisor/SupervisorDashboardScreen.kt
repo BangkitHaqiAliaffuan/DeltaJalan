@@ -3,8 +3,6 @@ package com.jalankita.app.feature.supervisor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +39,8 @@ import com.jalankita.app.feature.home.components.SectionHeader
 import com.jalankita.app.ui.util.Waktu
 import com.jalankita.app.feature.home.components.StatCard
 import com.jalankita.app.ui.components.AppIcon
+import com.jalankita.app.ui.components.FilterDropdown
+import com.jalankita.app.ui.components.FilterOption
 import com.jalankita.app.ui.components.chart.TrenBulanan
 import com.jalankita.app.ui.components.JkDialog
 import com.jalankita.app.ui.components.BrandPrimaryButton
@@ -229,26 +229,26 @@ fun SupervisorDashboardScreen(
             }
         }
 
-        // ── Tab status (chips) — port supervisor/index.tsx:664-696 ──
+        // ── Filter status (dropdown) ──
+        // Sebelumnya deretan chip yang harus digeser dan tanpa opsi "Selesai".
+        // Dropdown: satu baris penuh, label aktif selalu terbaca, angka tetap tampil.
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val s = vm.stats
-                StatusTab("Perlu Review", s?.menungguReview, vm.tabKey == "menunggu") {
-                    vm.selectTab("menunggu")
-                }
-                StatusTab("Disetujui", s?.disetujui, vm.tabKey == "disetujui") { vm.selectTab("disetujui") }
-                StatusTab("Ditugaskan", s?.ditugaskan, vm.tabKey == "ditugaskan") { vm.selectTab("ditugaskan") }
-                StatusTab("Diperbaiki", s?.sedangDiperbaiki, vm.tabKey == "sedang_diperbaiki") {
-                    vm.selectTab("sedang_diperbaiki")
-                }
-                StatusTab("Ditolak", s?.ditolak, vm.tabKey == "ditolak") { vm.selectTab("ditolak") }
-                StatusTab("Semua", null, vm.tabKey == "semua") { vm.selectTab("semua") }
-            }
+            val s = vm.stats
+            FilterDropdown(
+                judul = "Status",
+                opsi = listOf(
+                    FilterOption("menunggu", "Perlu Review", s?.menungguReview),
+                    FilterOption("disetujui", "Disetujui", s?.disetujui),
+                    FilterOption("ditugaskan", "Ditugaskan", s?.ditugaskan),
+                    FilterOption("sedang_diperbaiki", "Diperbaiki", s?.sedangDiperbaiki),
+                    FilterOption("selesai", "Selesai", s?.selesai),
+                    FilterOption("ditolak", "Ditolak", s?.ditolak),
+                    FilterOption("semua", "Semua"),
+                ),
+                terpilih = vm.tabKey,
+                onPilih = vm::selectTab,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
             Spacer(Modifier.height(4.dp))
         }
 
@@ -363,25 +363,6 @@ fun SupervisorDashboardScreen(
                     }
                 }
             },
-        )
-    }
-}
-
-/** Chip tab status — port supervisor/index.tsx tab pills. */
-@Composable
-private fun StatusTab(label: String, count: Int?, active: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (active) BrandBlue else Color(0xFFEEF3FA))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-    ) {
-        Text(
-            text = if (count != null) "$label ($count)" else label,
-            color = if (active) Color.White else Color(0xFF476788),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
         )
     }
 }

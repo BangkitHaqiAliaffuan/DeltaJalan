@@ -252,6 +252,7 @@ class SupervisorViewModel @Inject constructor(
             "disetujui" -> "Disetujui"
             "ditugaskan" -> "Ditugaskan"
             "sedang_diperbaiki" -> "Sedang Diperbaiki"
+            "selesai" -> "Selesai"
             "ditolak" -> "Ditolak"
             else -> null
         }

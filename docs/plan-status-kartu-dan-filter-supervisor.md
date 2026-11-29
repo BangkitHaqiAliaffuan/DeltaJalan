@@ -191,3 +191,56 @@ Verifikasi: `./gradlew testDebugUnitTest`, `assembleDebug`, `lintDebug` (target:
 1. **`ReportCard` global** (semua role) atau pill hanya untuk layar supervisor? — *Rekomendasi: global*, agar bahasa visual satu.
 2. **Filter sumber di Antrean Review** ikut diubah menjadi dropdown? — *Rekomendasi: ya*, konsisten dengan permintaan "dropdown saja".
 3. **Status di baris kandidat antrean inspeksi** ditambahkan? — *Rekomendasi: tidak* (semua sama), cukup keterangan di header sheet.
+
+---
+
+## 11. CROSSCHECK (verifikasi ke kode sebelum eksekusi)
+
+### 11.1 Yang terbukti benar
+
+| Klaim | Bukti |
+|---|---|
+| `ReviewQueueRow` tanpa label status | `SupervisorReviewScreen.kt:257-390` hanya dot tenggat, chip PCI, badge sumber W/T, dot AI |
+| `InspectionReviewCard` hardcoded | `InspectionReviewScreen.kt:296-305` teks tetap "Menunggu Review" |
+| Kartu patroli punya badge sendiri | `PatrolListScreen.kt:307-315` (Aktif/Nonaktif), `PatrolDetailScreen.kt:175` (InfoStat) |
+| `selectTab` belum kenal "selesai" | `SupervisorViewModel.kt:250-257` hanya 5 status |
+| `stats.selesai` tersedia | `SupervisorModels.kt:25`; backend `Report::STATUS_VALUES` memuat `Selesai` |
+| Backend menerima `status=selesai` | `ReportController.php:833-841` memetakan `_`→spasi lalu `LOWER(status::text)` |
+| Kartu "Perlu Review" bisa diketuk | `DashboardReviewCtaTest` mengunci `selectTab("menunggu")` — tetap berlaku setelah chip diganti dropdown (tes tidak mengunci `StatusTab`) |
+| Chip filter berada di item header LazyColumn | `SupervisorReviewScreen.kt:104-132` → aman untuk dropdown |
+
+### 11.2 Koreksi penting terhadap rencana
+
+| # | Rencana semula | Koreksi |
+|---|---|---|
+| 1 | **Buat** komponen `StatusBadge` baru di `ui/components/StatusPills.kt` | **Sudah ada** `feature/home/components/StatusBadge.kt` (port `StatusBadge.tsx`) dengan `BadgeVariant` + `normalizeVariant()` + label `Ditinjau`/`Diedit` → "Menunggu Review". Komponen baru = duplikasi. **Perluas yang ada**: tambah varian `DISETUJUI`, `DITUGASKAN`, `AKTIF`, `NONAKTIF`, parameter `ukuran` (12/10 sp), dan parameter `variantOverride` |
+| 2 | Warna pill usulan dari `statusDotColor` | `BadgeVariant.SELESAI` sekarang **putih di `#10B981` = 2,54:1 → gagal WCAG AA**. Ganti ke `#047857` di `#F0FDF4` (5,24:1) atau putih di `#047857` (5,48:1). Semua pasangan lain sudah diukur: MENUNGGU 6,37 · DIPROSES 8,01 · DITOLAK 4,70 · usul DITOLAK 5,91 · usul DISETUJUI 4,75 · usul DITUGASKAN 5,62 · usul DIPERBAIKI 4,88 |
+| 3 | `InspectionReviewCard`: status dinamis dari `reviewedAt` | **Tidak berlaku.** `GET /inspection-results/pending` memfilter `where('result','submitted')` (`NativeInspectionController.php:611`), jadi `reviewedAt` **selalu null** di layar itu. Label "Menunggu Review" memang benar; yang perlu hanya diganti ke `StatusBadge` agar gayanya seragam |
+| 4 | `normalizeVariant` cukup untuk semua status | Tidak: `"Disetujui"` dan `"Hasil AI"` jatuh ke varian `MENUNGGU` (amber, salah makna); `"aktif"` juga jatuh ke `MENUNGGU` (bukan hijau). Karena itu varian tambahan + `variantOverride` wajib |
+| 5 | Dropdown butuh `ExposedDropdownMenuBox` | Tidak perlu API eksperimental: pola `DropdownMenu`/`DropdownMenuItem` **sudah dipakai** di `feature/lapor/components/KecamatanDropdown.kt:77` dan `ui/map/ReportMapScreen.kt`. Ikuti pola itu (dan catatan di `KecamatanDropdown`: jangan pakai LazyColumn di dalam DropdownMenu) |
+| 6 | `ReportCard` 7 call-site | Benar: `DashboardScreen`, `Tabs`, `WargaRiwayatScreen`, `WargaDashboardScreen`, `SupervisorDashboardScreen` (7 pemanggilan). Pergantian hanya di cabang `else` (saat tidak ada label inspeksi) — label inspeksi tetap **menggantikan** status |
+| 7 | "Selesai" cukup ditambah di `selectTab` | Perlu juga memastikan `sortBy` kosong (`""`) agar `sort_by` tidak dikirim → backend memakai `created_at desc` (`ReportController.php:912-920`) |
+
+### 11.3 Rencana eksekusi yang direvisi
+
+1. Perluas `feature/home/components/StatusBadge.kt`: varian + `ukuran` + `variantOverride`, perbaiki kontras `SELESAI`, tambah tes warna/kontras.
+2. Pasang di `ReportCard` (cabang tanpa label inspeksi), `ReviewQueueRow`, `InspectionReviewCard` (teks tetap "Menunggu Review"), kartu patroli (`AKTIF`/`NONAKTIF`).
+3. `FilterDropdown` mengikuti pola `KecamatanDropdown` (DropdownMenu), dipakai di Beranda (termasuk **Selesai**) dan Antrean Review (filter sumber).
+4. `selectTab("selesai")` → `filterStatus = "Selesai"`, `sortBy = ""`.
+5. Tes: perluasan `StatusBadge`, cakupan status tiap kartu supervisor, opsi "Selesai" pada dropdown, dan tidak ada chip lama (`StatusTab`/`FilterChip`) yang tertinggal.
+
+---
+
+## 12. HASIL EKSEKUSI (revisi sesuai crosscheck §11)
+
+| Langkah | Hasil |
+|---|---|
+| Perluas komponen pill | `StatusBadge.kt` (bukan komponen baru): varian `DISETUJUI`, `DITUGASKAN`, `AKTIF`, `NONAKTIF`; `BadgeSize` (NORMAL 12 sp / KECIL 10 sp); `variantOverride`; `contentDescription` status. Kontras `SELESAI` diperbaiki dari **2,54:1** → **5,24:1**; `DITOLAK` → 5,91:1; `DIPROSES` → 4,88:1. `normalizeVariant` diurutkan ulang sehingga "Sedang Diperbaiki" tidak lagi terbaca sebagai severity "Rusak Sedang", dan "nonaktif" dicek sebelum "aktif" |
+| Pasang di kartu | `ReportCard` (cabang tanpa label inspeksi), `ReviewQueueRow` (sebelumnya tanpa status), `InspectionReviewCard` (chip hardcoded → pill, teks tetap "Menunggu Review" karena endpoint hanya memuat `submitted`), kartu jadwal patroli (Aktif/Nonaktif) |
+| Filter dropdown | `ui/components/FilterDropdown.kt` baru (pola `DropdownMenu` seperti `KecamatanDropdown`, tinggi tombol 44 dp, tanpa `LazyColumn`); dipakai di dashboard (**7 opsi termasuk Selesai**) dan antrean review (filter sumber). `StatusTab` dan `FilterChip` lama dihapus |
+| Filter "Selesai" | `SupervisorViewModel.selectTab("selesai")` → `filterStatus = "Selesai"`, `sortBy = ""` (backend: `created_at desc`) |
+| Tes | `StatusBadgeKontrasTest` (7) + `SupervisorStatusFilterTest` (7) |
+
+Verifikasi: **200 tes Android / 0 gagal** (dari 186), `assembleDebug` sukses, `lintDebug` **0 error / 117 warning** (turun 1 setelah import tak terpakai dibersihkan).
+
+Belum diverifikasi: tampilan nyata di perangkat (tidak ada perangkat terpasang) — lebar dropdown pada 360 dp, keterbacaan pill 10 sp, dan perilaku menu saat daftar panjang.

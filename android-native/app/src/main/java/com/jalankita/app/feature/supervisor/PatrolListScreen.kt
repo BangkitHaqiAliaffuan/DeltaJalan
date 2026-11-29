@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jalankita.app.core.network.PATROL_FREKUENSI
+import com.jalankita.app.feature.home.components.BadgeSize
+import com.jalankita.app.feature.home.components.StatusBadge
 import com.jalankita.app.core.network.PATROL_HARI
 import com.jalankita.app.core.network.PATROL_HARI_LABEL
 import com.jalankita.app.core.network.PATROL_JENIS_TUGAS
@@ -63,7 +65,6 @@ import com.jalankita.app.ui.components.WarningBox
 import com.jalankita.app.ui.theme.BrandBlue
 import com.jalankita.app.ui.theme.BrandBlueLight
 import com.jalankita.app.ui.theme.ErrorRed
-import com.jalankita.app.ui.theme.SuccessGreen
 import com.jalankita.app.ui.theme.TextDark
 import com.jalankita.app.ui.theme.TextMuted
 import java.time.LocalDate
@@ -305,14 +306,10 @@ private fun PatrolScheduleCardS(
                 fontSize = 11.sp,
                 modifier = Modifier.weight(1f),
             )
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(if (aktif) Color(0xFFF0FDF4) else Color(0xFFF8FAFC))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            ) {
-                Text(if (aktif) "Aktif" else "Nonaktif", color = if (aktif) SuccessGreen else Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            }
+            StatusBadge(
+                raw = if (aktif) "aktif" else "nonaktif",
+                ukuran = BadgeSize.KECIL,
+            )
         }
         Spacer(Modifier.height(10.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE2E8F0)))

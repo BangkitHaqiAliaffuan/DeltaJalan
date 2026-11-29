@@ -30,10 +30,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jalankita.app.core.network.ReportItemDto
-import com.jalankita.app.feature.home.components.displayStatus
+import com.jalankita.app.feature.home.components.BadgeSize
+import com.jalankita.app.feature.home.components.StatusBadge
 import com.jalankita.app.feature.home.components.formatDateRelative
 import com.jalankita.app.feature.home.components.monospace
-import com.jalankita.app.feature.home.components.statusDotColor
 import com.jalankita.app.ui.components.AppIcon
 import com.jalankita.app.ui.components.BrandPrimaryButton
 import com.jalankita.app.ui.components.inspectionLabel
@@ -223,21 +223,12 @@ fun ReportCard(
                     }
                 }
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(statusDotColor(report.status)),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        displayStatus(report.status),
-                        color = SLATE_600,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
+                // Pill status bersama: satu komponen untuk semua role, bukan teks
+                // kecil di samping dot — status harus terbaca jelas di tiap kartu.
+                StatusBadge(
+                    raw = report.status,
+                    ukuran = BadgeSize.KECIL,
+                )
             }
 
             // ── Khusus Ditolak (tidak di mode ringkas) ──
