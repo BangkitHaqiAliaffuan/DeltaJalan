@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/adminGuard";
 import { getCurrentUser, getToken } from "@/lib/auth";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { authFetch, type PciOverview } from "@/hooks/useReportQueries";
+import { authFetch, usePciOverview } from "@/hooks/useReportQueries";
 import { pciColor, pciConditionLabel } from "@/lib/pci";
 import { TableShell } from "@/components/jk/admin/TableShell";
 import { TableEmptyRow } from "@/components/jk/admin/TableStates";
@@ -178,15 +178,18 @@ function AdminDashboard() {
     refetchInterval: 120_000,
   });
 
-  const pciOverviewQuery = useQuery({
-    queryKey: ["admin-pci-overview"],
-    queryFn: () => authFetch<PciOverview>("/api/pci/overview", token),
-    refetchInterval: 120_000,
-  });
+  // Satu hook bersama dengan /admin/pci dan dashboard supervisor. Sebelumnya
+  // halaman ini memakai queryKey ["admin-pci-overview"] dengan bentuk data
+  // berbeda dari /admin/pci (di sini sudah dibuka `json.data`, di sana respons
+  // mentah `{success,data}`), sehingga cache saling menimpa: panel PCI tampil
+  // kosong (atau blank) setelah halaman lain membuka kunci yang sama.
+  const pciOverviewQuery = usePciOverview(token);
 
   const stats = statsQuery.data;
   const uptdList = uptdQuery.data;
   const pciOverview = pciOverviewQuery.data;
+  const pciKab = pciOverview?.kabupaten ?? null;
+  const pciDistricts = pciOverview?.districts ?? [];
   const isLoading = statsQuery.isPending || uptdQuery.isPending;
   const hasError = statsQuery.isError || uptdQuery.isError;
 
@@ -224,11 +227,11 @@ function AdminDashboard() {
   if (isLoading) {
     return (
       <div>
-        <section className="bg-gradient-to-br from-[#1e40af] to-[#2e68d8] px-4 md:px-6 py-6 -m-4 md:-m-6 mb-6">
+        <section className="bg-gradient-to-br from-[#1e40af] to-[#2e68d8] px-4 md:px-6 py-6 -mx-4 -mt-4 md:-mx-6 md:-mt-6 mb-6">
           <div className="h-7 w-60 bg-white/20 rounded animate-pulse mb-2" />
           <div className="h-5 w-48 bg-white/20 rounded animate-pulse" />
         </section>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 mb-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 md:mt-6 mb-6">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="bg-white border border-[#E2E8F0] rounded-xl p-3.5">
               <div className="h-3 w-20 bg-[#E2E8F0] rounded animate-pulse mb-2" />
@@ -266,7 +269,7 @@ function AdminDashboard() {
 
   return (
     <div>
-      <section className="bg-gradient-to-br from-[#1e40af] to-[#2e68d8] px-4 md:px-6 py-6 text-white -m-4 md:-m-6 mb-6">
+      <section className="bg-gradient-to-br from-[#1e40af] to-[#2e68d8] px-4 md:px-6 py-6 text-white -mx-4 -mt-4 md:-mx-6 md:-mt-6 mb-6">
         <div className="flex items-start justify-between">
           <div>
             {/* Sapaan hero bukan judul halaman: <h1> sudah dipegang app bar
@@ -286,7 +289,9 @@ function AdminDashboard() {
       </section>
 
       {/* ── Primary KPI Row (4 cards, always visible) ── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+      {/* mt: jarak aman dari hero sapaan di atasnya; hero memakai margin negatif
+          (-mx/-mt) agar menyentuh tepi tanpa menarik kartu ke atas. */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 md:mt-6 mb-4">
         {[
           {
             label: "Total Laporan",
@@ -564,7 +569,19 @@ function AdminDashboard() {
                   <div key={i} className="flex-1 h-20 bg-[#F1F5F9] rounded-lg animate-pulse" />
                 ))}
               </div>
-            ) : pciOverview ? (
+            ) : pciOverviewQuery.isError ? (
+              <div className="text-center py-4">
+                <p className="text-body-sm font-body-sm text-[#64748B] mb-3">
+                  Gagal memuat data PCI
+                </p>
+                <button
+                  onClick={() => pciOverviewQuery.refetch()}
+                  className="px-3 py-1.5 bg-[#1e40af] text-white rounded-lg text-label-sm font-label-sm font-semibold"
+                >
+                  Coba Lagi
+                </button>
+              </div>
+            ) : pciKab && pciKab.total_laporan > 0 ? (
               <>
                 <div className="grid grid-cols-3 gap-3 mb-4">
                   <div className="bg-[#F0FDF4] rounded-lg p-3.5">
@@ -574,15 +591,15 @@ function AdminDashboard() {
                     <div className="flex items-baseline gap-2 mt-1">
                       <span
                         className="text-headline-lg-mobile font-headline-lg-mobile font-bold"
-                        style={{ color: pciColor(pciOverview.kabupaten.avg_pci) }}
+                        style={{ color: pciColor(pciKab.avg_pci) }}
                       >
-                        {Number(pciOverview.kabupaten.avg_pci).toFixed(1)}
+                        {Number(pciKab.avg_pci).toFixed(1)}
                       </span>
                       <span
                         className="text-label-sm font-label-sm font-medium"
-                        style={{ color: pciColor(pciOverview.kabupaten.avg_pci) }}
+                        style={{ color: pciColor(pciKab.avg_pci) }}
                       >
-                        {pciConditionLabel(pciOverview.kabupaten.avg_pci)}
+                        {pciConditionLabel(pciKab.avg_pci)}
                       </span>
                     </div>
                   </div>
@@ -591,7 +608,7 @@ function AdminDashboard() {
                       Kritis (PCI ≤ 40)
                     </span>
                     <div className="text-headline-lg-mobile font-headline-lg-mobile font-bold text-[#DC2626] mt-1">
-                      {pciOverview.kabupaten.kritis}
+                      {pciKab.kritis}
                     </div>
                   </div>
                   <div className="bg-[#EFF6FF] rounded-lg p-3.5">
@@ -599,11 +616,11 @@ function AdminDashboard() {
                       Total dengan PCI
                     </span>
                     <div className="text-headline-lg-mobile font-headline-lg-mobile font-bold text-[#2563EB] mt-1">
-                      {pciOverview.kabupaten.total_laporan}
+                      {pciKab.total_laporan}
                     </div>
                   </div>
                 </div>
-                {pciOverview.districts.length > 0 && (
+                {pciDistricts.length > 0 && (
                   <details className="group">
                     <summary className="text-label-sm font-label-sm text-[#64748B] cursor-pointer hover:text-[#0F172A] font-medium">
                       Lihat per Kecamatan
@@ -627,7 +644,7 @@ function AdminDashboard() {
                           </tr>
                         </thead>
                         <tbody>
-                          {pciOverview.districts.map((d) => (
+                          {pciDistricts.map((d) => (
                             <tr
                               key={d.district}
                               className="border-b border-[#E2E8F0] last:border-b-0 hover:bg-[#F8FAFC]"
@@ -656,8 +673,13 @@ function AdminDashboard() {
                 )}
               </>
             ) : (
-              <div className="text-center text-[#64748B] text-body-sm font-body-sm py-4">
-                Gagal memuat data PCI
+              <div className="text-center py-6">
+                <p className="text-body-sm font-body-sm font-semibold text-[#475569]">
+                  Belum ada data PCI
+                </p>
+                <p className="text-label-sm font-label-sm text-[#64748B] mt-1">
+                  Nilai PCI muncul setelah laporan selesai dianalisis AI.
+                </p>
               </div>
             )}
           </div>

@@ -33,8 +33,10 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
       >
         <div className="flex items-center justify-between px-5 h-[68px] border-b border-white/15 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center shrink-0 border border-white/30">
-              <span className="text-white text-body-md font-body-md font-bold">DJ</span>
+            {/* Logo DeltaJalan di pojok kiri atas. Latar putih wajib: huruf "D"
+                pada logo berwarna biru tua sehingga menyatu dengan sidebar #1e40af. */}
+            <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center shrink-0 overflow-hidden">
+              <img src="/icons/logo.png" alt="Logo DeltaJalan" className="w-8 h-8 object-contain" />
             </div>
             <div className="min-w-0">
               <span className="font-semibold text-white text-body-md font-body-md leading-tight block truncate">

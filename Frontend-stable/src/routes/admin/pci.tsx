@@ -18,6 +18,7 @@ import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PciCard } from "@/components/jk/PciCard";
 import { pciColor, pciConditionLabel } from "@/lib/pci";
+import { usePciOverview } from "@/hooks/useReportQueries";
 import { apiFetch } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 
@@ -27,21 +28,6 @@ export const Route = createFileRoute("/admin/pci")({
   ssr: false,
   head: () => ({ meta: [{ title: "PCI Dashboard — DeltaJalan" }] }),
 });
-
-interface DistrictPci {
-  district: string;
-  total: number;
-  avg_pci: number;
-  min_pci: number;
-  max_pci: number;
-  kritis: number;
-}
-
-interface KabupatenData {
-  total_laporan: number;
-  avg_pci: number;
-  kritis: number;
-}
 
 interface KritisReport {
   id: string;
@@ -72,14 +58,11 @@ function AdminPciDashboard() {
     setIsClient(true);
   }, []);
 
-  const overviewQuery = useQuery({
-    queryKey: ["admin-pci-overview"],
-    queryFn: () =>
-      apiFetch("/api/pci/overview", {
-        headers: { Authorization: `Bearer ${token}` },
-      }).then((r) => r.json()),
-    refetchInterval: 120_000,
-  });
+  // Sama seperti dashboard admin: satu hook, satu queryKey, satu bentuk data.
+  // Dulu halaman ini menyimpan respons mentah `{success,data}` di kunci yang
+  // sama dengan dashboard (`{districts,kabupaten}`), sehingga cache saling
+  // menimpa dan tabel/kartu PCI tampil kosong.
+  const overviewQuery = usePciOverview(token);
 
   const kritisQuery = useQuery({
     queryKey: ["admin-pci-kritis"],
@@ -90,10 +73,9 @@ function AdminPciDashboard() {
     refetchInterval: 120_000,
   });
 
-  const overviewData = overviewQuery.data?.data as
-    { districts: DistrictPci[]; kabupaten: KabupatenData } | undefined;
+  const overviewData = overviewQuery.data;
   const kritisData = kritisQuery.data?.data as KritisReport[] | undefined;
-  const kab = overviewData?.kabupaten;
+  const kab = overviewData?.kabupaten ?? null;
   const districts = overviewData?.districts ?? [];
 
   const isLoading = overviewQuery.isPending || kritisQuery.isPending;
@@ -111,9 +93,9 @@ function AdminPciDashboard() {
             </div>
           ))}
         </div>
-      ) : kab ? (
+      ) : kab && kab.total_laporan > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-          <PciCard score={kab.avg_pci} />
+          <PciCard score={Number(kab.avg_pci ?? 0)} />
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 flex flex-col justify-center gap-2">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center">
@@ -143,7 +125,24 @@ function AdminPciDashboard() {
             </div>
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 mb-6 text-center">
+          <p className="text-body-sm font-body-sm font-semibold text-[#475569]">
+            {overviewQuery.isError ? "Gagal memuat data PCI" : "Belum ada data PCI"}
+          </p>
+          <p className="text-label-sm font-label-sm text-[#64748B] mt-1 mb-3">
+            {overviewQuery.isError
+              ? "Tidak dapat terhubung ke server."
+              : "Nilai PCI muncul setelah laporan selesai dianalisis AI."}
+          </p>
+          <button
+            onClick={() => overviewQuery.refetch()}
+            className="px-3 py-1.5 bg-[#1e40af] text-white rounded-lg text-label-sm font-label-sm font-semibold"
+          >
+            Coba Lagi
+          </button>
+        </div>
+      )}
 
       <div className="mb-6">
         <TableShell
