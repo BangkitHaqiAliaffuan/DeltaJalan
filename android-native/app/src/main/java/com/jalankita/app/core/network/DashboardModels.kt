@@ -35,6 +35,8 @@ data class StatsDto(
 data class ReportItemDto(
     val id: String,
     @Json(name = "report_code") val reportCode: String? = null,
+    /** Pemilik laporan; null pada payload lama. Dipakai gerbang tombol Edit/Hapus. */
+    @Json(name = "user_id") val userId: Int? = null,
     @Json(name = "reporter_name") val reporterName: String? = null,
     @Json(name = "road_name") val roadName: String? = null,
     val district: String? = null,

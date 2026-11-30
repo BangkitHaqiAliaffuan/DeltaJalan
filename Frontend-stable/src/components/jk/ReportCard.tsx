@@ -6,7 +6,7 @@ import { resolveImageUrl } from "@/lib/imageUrl";
 import {
   getSeverityLabel,
   severityDotStyle,
-  statusDotStyle,
+  statusBadgeStyle,
   formatDateRelative,
   displayStatus,
 } from "@/lib/format";
@@ -162,9 +162,14 @@ export function ReportCard({ report, actions, options, cardLink }: ReportCardPro
           </span>
         </div>
 
+        {/* Status sebagai pill berlabel, bukan titik kecil + teks abu-abu:
+            kartu petugas sempat terlihat "tidak punya status" karena statusnya
+            hanya berupa dot 8 px. */}
         <div className="flex items-center gap-1.5">
-          <span className={`w-2 h-2 rounded-full ${statusDotStyle(report.status)}`} />
-          <span className="text-[11px] font-semibold text-[#475569]">
+          <span className="text-[10px] text-[#94A3B8]">Status</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${statusBadgeStyle(report.status)}`}
+          >
             {displayStatus(report.status)}
           </span>
         </div>

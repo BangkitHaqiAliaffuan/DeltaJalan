@@ -51,7 +51,10 @@ fun ReportCardActions(
     val sameTeam = user.teamId == null ||
         report.assignedTeamId == null ||
         report.assignedTeamId == user.teamId
-    val isOwner = report.reporterName == user.name
+    // Pemilik laporan: pakai `user_id` dari API bila ada (payLoad lama belum
+    // punya). Perbandingan nama dulu salah sasaran — dua orang bisa bernama
+    // sama, dan sejak petugas melihat laporan tim, pemiliknya adalah warga.
+    val isOwner = report.userId?.let { it.toLong() == user.id } ?: (report.reporterName == user.name)
 
     if (report.status == "Ditugaskan" && sameTeam) {
         CardActionButton(

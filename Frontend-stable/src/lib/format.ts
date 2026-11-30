@@ -93,7 +93,9 @@ export function statusBadgeStyle(status: string): string {
   const map: Record<string, string> = {
     "Menunggu Review": "bg-amber-50 text-[#F59E0B] border border-amber-200",
     Ditinjau: "bg-amber-50 text-[#F59E0B] border border-amber-200",
+    "Hasil AI": "bg-violet-50 text-[#7C3AED] border border-violet-200",
     Disetujui: "bg-blue-50 text-[#2563EB] border border-blue-200",
+    Ditugaskan: "bg-indigo-50 text-[#4F46E5] border border-indigo-200",
     Ditolak: "bg-[#E11D48] text-white border border-[#E11D48]",
     "Sedang Diperbaiki": "bg-orange-50 text-[#F97316] border border-orange-200",
     Selesai: "bg-[#10B981] text-white border border-[#10B981]",

@@ -75,10 +75,12 @@ fun normalizeVariant(raw: String?): BadgeVariant {
 }
 
 /** Label status DB → label tampil (port konvensi review/home: Ditinjau → Menunggu Review). */
-fun statusLabel(status: String?): String = when (status) {
-    "Ditinjau" -> "Menunggu Review"
-    "Diedit" -> "Menunggu Review"
-    null -> "Menunggu"
+fun statusLabel(status: String?): String = when {
+    status == "Ditinjau" -> "Menunggu Review"
+    status == "Diedit" -> "Menunggu Review"
+    // String kosong dari API dulu menghasilkan pill TANPA teks sama sekali
+    // (terlihat seperti kartu tanpa status). Perlakukan seperti null.
+    status.isNullOrBlank() -> "Menunggu"
     else -> status
 }
 

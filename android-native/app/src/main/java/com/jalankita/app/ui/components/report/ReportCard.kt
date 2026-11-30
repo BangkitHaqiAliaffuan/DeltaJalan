@@ -170,22 +170,34 @@ fun ReportCard(
             Spacer(Modifier.height(6.dp))
 
             // ── Baris status ──
-            // Laporan yang sedang diinspeksi menampilkan TAHAP INSPEKSI, bukan
-            // statusnya. Tanpa ini laporan yang sedang diukur tampil sebagai
-            // "Ditugaskan" saja, sehingga supervisor tidak bisa membedakannya
-            // dari laporan yang sedang diperbaiki.
-            //
-            // Label inspeksi MENGGANTIKAN status (bukan ditampilkan berdampingan)
-            // agar tidak muncul dua keterangan yang tampak bertentangan.
+            // Status SELALU tampil bersama kata penanda "Status".
+            // Sebelumnya label tahap inspeksi MENGGANTIKAN status, sehingga
+            // laporan yang sedang diukur tampak tidak punya status sama sekali
+            // (kartu terasa kurang data). Sekarang keduanya berdampingan karena
+            // maknanya berbeda: pill status = kondisi laporan, pill inspeksi =
+            // progres pengukuran.
             val inspeksi = inspectionLabel(report.source, report.inspectionState, report.inspectorName)
-            if (inspeksi != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Status",
+                    color = SLATE_400,
+                    fontSize = 10.sp,
+                )
+                Spacer(Modifier.width(6.dp))
+                // Pill status bersama: satu komponen untuk semua role, bukan teks
+                // kecil di samping dot — status harus terbaca jelas di tiap kartu.
+                StatusBadge(
+                    raw = report.status,
+                    ukuran = if (compact) BadgeSize.KECIL else BadgeSize.NORMAL,
+                )
+                if (inspeksi != null) {
+                    Spacer(Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .background(inspeksi.background)
                             .border(1.dp, inspeksi.border, RoundedCornerShape(999.dp))
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
                     ) {
                         Text(
                             inspeksi.text,
@@ -205,13 +217,6 @@ fun ReportCard(
                         )
                     }
                 }
-            } else {
-                // Pill status bersama: satu komponen untuk semua role, bukan teks
-                // kecil di samping dot — status harus terbaca jelas di tiap kartu.
-                StatusBadge(
-                    raw = report.status,
-                    ukuran = BadgeSize.KECIL,
-                )
             }
 
             // ── Khusus Ditolak (tidak di mode ringkas) ──
