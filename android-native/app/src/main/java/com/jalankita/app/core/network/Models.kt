@@ -224,6 +224,8 @@ data class ApiErrorResponse(
     @Json(name = "error_code") val errorCode: String? = null,
     val errors: Map<String, List<String>>? = null,
     @Json(name = "existing_report") val existingReport: ExistingReportDto? = null,
+    /** Detik sampai boleh mencoba lagi (429 `RESET_COOLDOWN` / `RESET_SEND_LIMIT`). */
+    @Json(name = "retry_after") val retryAfter: Int? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -280,3 +282,32 @@ object SidoarjoBounds {
     fun contains(lat: Double, lng: Double): Boolean =
         lat in MIN_LAT..MAX_LAT && lng in MIN_LNG..MAX_LNG
 }
+
+// ── Reset kata sandi warga (kode email) ─────────────────────────────────
+
+/** POST /api/auth/password/forgot — body. */
+@JsonClass(generateAdapter = true)
+data class ForgotPasswordRequest(
+    val email: String,
+)
+
+/** POST /api/auth/password/reset — body. */
+@JsonClass(generateAdapter = true)
+data class PasswordResetRequest(
+    val email: String,
+    val code: String,
+    val password: String,
+    @Json(name = "password_confirmation") val passwordConfirmation: String,
+)
+
+/**
+ * Respons `forgot`/`reset`: selalu `{success, message}`.
+ *
+ * Tidak ada `reset_token`/`needs_verification` — server sengaja tidak
+ * membocorkan apakah email terdaftar.
+ */
+@JsonClass(generateAdapter = true)
+data class PasswordActionResponse(
+    val success: Boolean,
+    val message: String? = null,
+)

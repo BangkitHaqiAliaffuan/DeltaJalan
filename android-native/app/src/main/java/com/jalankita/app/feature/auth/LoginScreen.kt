@@ -63,6 +63,7 @@ import kotlinx.coroutines.launch
 fun LoginScreen(
     vm: AuthViewModel,
     onNavigateRegister: () -> Unit,
+    onNavigateForgotPassword: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showPw by remember { mutableStateOf(false) }
@@ -149,6 +150,20 @@ fun LoginScreen(
                     }
 
                     Spacer(Modifier.height(0.dp))
+
+                    // Tautan reset hanya relevan untuk akun warga — login petugas
+                    // (via web) tidak memakai layar ini.
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                        Text(
+                            text = "Lupa kata sandi?",
+                            color = BrandBlue,
+                            style = DeltaJalanTypography.labelSmall,
+                            modifier = Modifier.clickable {
+                                vm.resetForgotState()
+                                onNavigateForgotPassword()
+                            },
+                        )
+                    }
 
                     BrandPrimaryButton(
                         text = "Masuk",

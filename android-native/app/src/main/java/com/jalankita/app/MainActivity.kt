@@ -47,6 +47,7 @@ import com.jalankita.app.core.data.UserRole
 import com.jalankita.app.core.network.UserDto
 import com.jalankita.app.feature.auth.AuthViewModel
 import com.jalankita.app.feature.auth.LoginScreen
+import com.jalankita.app.feature.auth.ForgotPasswordScreen
 import com.jalankita.app.feature.auth.OnboardingScreen
 import com.jalankita.app.feature.auth.OtpScreen
 import com.jalankita.app.feature.auth.PhoneRequiredScreen
@@ -158,7 +159,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Layar auth yang bisa ditampilkan (login atau daftar). */
-private enum class AuthScreen { LOGIN, REGISTER }
+private enum class AuthScreen { LOGIN, REGISTER, FORGOT_PASSWORD }
 
 /** Layar setelah login (dashboard + tab + inspeksi). */
 private enum class MainScreen {
@@ -243,9 +244,9 @@ private fun Root(vm: AuthViewModel = viewModel()) {
                 LocationTracking.stop(context)
                 sessionNotifVm.clear()
             }
-            // Back sistem di layar Daftar → kembali ke Login (bukan keluar app).
+            // Back sistem di layar Daftar/Lupa Kata Sandi → kembali ke Login.
             androidx.activity.compose.BackHandler(
-                enabled = authScreen == AuthScreen.REGISTER,
+                enabled = authScreen == AuthScreen.REGISTER || authScreen == AuthScreen.FORGOT_PASSWORD,
             ) {
                 authScreen = AuthScreen.LOGIN
             }
@@ -253,10 +254,15 @@ private fun Root(vm: AuthViewModel = viewModel()) {
                 AuthScreen.LOGIN -> LoginScreen(
                     vm = vm,
                     onNavigateRegister = { authScreen = AuthScreen.REGISTER },
+                    onNavigateForgotPassword = { authScreen = AuthScreen.FORGOT_PASSWORD },
                 )
                 AuthScreen.REGISTER -> RegisterScreen(
                     onNavigateLogin = { authScreen = AuthScreen.LOGIN },
                     onRegistered = vm::startRegistrationOtp,
+                )
+                AuthScreen.FORGOT_PASSWORD -> ForgotPasswordScreen(
+                    vm = vm,
+                    onBackToLogin = { authScreen = AuthScreen.LOGIN },
                 )
             }
         }

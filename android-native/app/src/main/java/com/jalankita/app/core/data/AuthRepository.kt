@@ -8,9 +8,11 @@ import com.jalankita.app.core.network.ApiErrorResponse
 import com.jalankita.app.core.network.ApiService
 import com.jalankita.app.core.network.CompleteGoogleOnboardingRequest
 import com.jalankita.app.core.network.CompletePhoneRequest
+import com.jalankita.app.core.network.ForgotPasswordRequest
 import com.jalankita.app.core.network.GoogleLoginRequest
 import com.jalankita.app.core.network.GoogleProfileDto
 import com.jalankita.app.core.network.LoginRequest
+import com.jalankita.app.core.network.PasswordResetRequest
 import com.jalankita.app.core.network.RegisterRequest
 import com.jalankita.app.core.network.RegisterResponse
 import com.jalankita.app.core.network.ResendRegistrationRequest
@@ -230,6 +232,61 @@ class AuthRepository @Inject constructor(
         return res.user
     }
 
+    /**
+     * POST /api/auth/password/forgot — minta kode reset kata sandi.
+     *
+     * Server selalu membalas sukses (anti-enumerasi); 429 `RESET_COOLDOWN`
+     * membawa `retry_after` detik untuk memulai hitung mundur di UI.
+     */
+    suspend fun requestPasswordReset(email: String): PasswordResetRequestResult {
+        val res = try {
+            api.forgotPassword(ForgotPasswordRequest(email.trim()))
+        } catch (e: HttpException) {
+            // Body dibaca SEKALI — OkHttp menutup stream, panggilan kedua kosong.
+            val parsed = apiError(e)
+            val message = apiErrorMessage(parsed, e.code())
+
+            return if (parsed?.errorCode == "RESET_COOLDOWN") {
+                PasswordResetRequestResult.Cooldown(message, parsed.retryAfter)
+            } else {
+                PasswordResetRequestResult.Failed(message)
+            }
+        }
+
+        return if (res.success) {
+            PasswordResetRequestResult.Sent(res.message ?: "Kode reset telah dikirim. Periksa email Anda.")
+        } else {
+            PasswordResetRequestResult.Failed(res.message ?: "Gagal meminta kode reset.")
+        }
+    }
+
+    /** POST /api/auth/password/reset — tukar kode dengan kata sandi baru. */
+    suspend fun submitPasswordReset(
+        email: String,
+        code: String,
+        password: String,
+        passwordConfirmation: String,
+    ): PasswordResetResult {
+        val res = try {
+            api.resetPassword(
+                PasswordResetRequest(
+                    email = email.trim(),
+                    code = code.trim(),
+                    password = password,
+                    passwordConfirmation = passwordConfirmation,
+                ),
+            )
+        } catch (e: HttpException) {
+            return PasswordResetResult.Failed(apiErrorMessage(apiError(e), e.code()))
+        }
+
+        return if (res.success) {
+            PasswordResetResult.Done(res.message ?: "Kata sandi diperbarui. Silakan masuk kembali.")
+        } else {
+            PasswordResetResult.Failed(res.message ?: "Gagal memperbarui kata sandi.")
+        }
+    }
+
     private suspend fun firebaseIdToken(googleIdToken: String): String {
         if (googleIdToken.isBlank()) {
             throw Exception("Token Google tidak tersedia.")
@@ -284,6 +341,13 @@ class AuthRepository @Inject constructor(
             "OTP_RESEND_COOLDOWN" -> "Tunggu sebentar sebelum meminta kode baru."
             "OTP_SEND_LIMIT" -> "Batas pengiriman kode tercapai. Silakan daftar ulang."
             "EMAIL_SEND_FAILED" -> "Kode verifikasi gagal dikirim. Silakan coba lagi."
+            "RESET_INVALID" -> "Kode reset salah."
+            "RESET_EXPIRED" -> "Kode reset tidak valid atau sudah kedaluwarsa. Minta kode baru."
+            "RESET_ATTEMPTS_EXCEEDED" -> "Terlalu banyak percobaan. Minta kode baru."
+            "RESET_COOLDOWN" -> "Tunggu sebentar sebelum meminta kode baru."
+            "RESET_SEND_LIMIT" -> "Batas permintaan kode tercapai. Coba lagi nanti."
+            "RESET_WARGA_ONLY" -> "Reset kata sandi hanya tersedia untuk akun warga."
+            "MAIL_NOT_CONFIGURED" -> "Layanan email belum dikonfigurasi. Hubungi administrator."
             else -> null
         }
 
@@ -453,4 +517,23 @@ object UserRole {
         WARGA -> "Warga"
         else -> role ?: "Pengguna"
     }
+}
+
+/** Hasil permintaan kode reset kata sandi. */
+sealed interface PasswordResetRequestResult {
+    /** Kode terkirim (atau email tidak terdaftar — server sengaja tidak membedakan). */
+    data class Sent(val message: String) : PasswordResetRequestResult
+
+    /** Masih dalam cooldown / batas kirim. `retryAfterSeconds` = dari server (bisa null). */
+    data class Cooldown(val message: String, val retryAfterSeconds: Int?) : PasswordResetRequestResult
+
+    /** Kegagalan lain (jaringan, mailer mati). */
+    data class Failed(val message: String) : PasswordResetRequestResult
+}
+
+/** Hasil penggantian kata sandi. */
+sealed interface PasswordResetResult {
+    data class Done(val message: String) : PasswordResetResult
+
+    data class Failed(val message: String) : PasswordResetResult
 }

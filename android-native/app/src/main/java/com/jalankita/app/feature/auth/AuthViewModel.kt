@@ -10,6 +10,8 @@ import com.jalankita.app.core.data.AuthRepository
 import com.jalankita.app.core.data.FcmRepository
 import com.jalankita.app.core.data.GoogleLoginResult
 import com.jalankita.app.core.data.OnboardingResult
+import com.jalankita.app.core.data.PasswordResetRequestResult
+import com.jalankita.app.core.data.PasswordResetResult
 import com.jalankita.app.core.data.ResendResult
 import com.jalankita.app.core.data.UnauthorizedException
 import com.jalankita.app.core.data.UserRole
@@ -48,6 +50,9 @@ sealed interface SessionState {
 
 /** Asal challenge OTP — menentukan tujuan tombol "batalkan". */
 enum class OtpSource { REGISTER, GOOGLE }
+
+/** Langkah layar "Lupa kata sandi": masukkan email -> kode + sandi baru -> selesai. */
+enum class ForgotStage { EMAIL, CODE, DONE }
 
 // Salinan config/registration.php di backend. Kalau backend berubah, ubah di sini juga.
 private const val OTP_CODE_LENGTH = 6
@@ -103,6 +108,29 @@ class AuthViewModel @Inject constructor(
 
     /** Job hitung mundur tombol "kirim ulang" — dibatalkan saat challenge berganti. */
     private var cooldownJob: Job? = null
+
+    // ── Lupa kata sandi (warga) ──────────────────────────────────────────
+    var forgotStage by mutableStateOf(ForgotStage.EMAIL)
+        private set
+    var forgotEmail by mutableStateOf("")
+        private set
+    var forgotCode by mutableStateOf("")
+        private set
+    var forgotPassword by mutableStateOf("")
+        private set
+    var forgotPasswordConfirmation by mutableStateOf("")
+        private set
+    var forgotBusy by mutableStateOf(false)
+        private set
+    var forgotError by mutableStateOf<String?>(null)
+        private set
+    var forgotInfo by mutableStateOf<String?>(null)
+        private set
+    var forgotCooldown by mutableStateOf(0)
+        private set
+
+    /** Job hitung mundur tombol "minta kode lagi" khusus reset. */
+    private var forgotCooldownJob: Job? = null
 
     init {
         refreshSession()
@@ -335,6 +363,136 @@ class AuthViewModel @Inject constructor(
         cooldownJob?.cancel()
         clearOtpFields()
         session = SessionState.Unauthenticated
+    }
+
+    // ── Lupa kata sandi (warga) ─────────────────────────────────────────
+
+    fun onForgotEmailChange(v: String) {
+        forgotEmail = v
+        forgotError = null
+    }
+
+    fun onForgotCodeChange(v: String) {
+        forgotCode = v.filter { it.isDigit() }.take(OTP_CODE_LENGTH)
+        forgotError = null
+    }
+
+    fun onForgotPasswordChange(v: String) {
+        forgotPassword = v
+        forgotError = null
+    }
+
+    fun onForgotPasswordConfirmChange(v: String) {
+        forgotPasswordConfirmation = v
+        forgotError = null
+    }
+
+    /** Kembali ke langkah email sekaligus membuang state rahasia. */
+    fun resetForgotState() {
+        forgotCooldownJob?.cancel()
+        forgotStage = ForgotStage.EMAIL
+        forgotCode = ""
+        forgotPassword = ""
+        forgotPasswordConfirmation = ""
+        forgotError = null
+        forgotInfo = null
+        forgotCooldown = 0
+    }
+
+    /** Langkah 1: minta kode reset ke email terdaftar. */
+    fun requestResetCode() {
+        if (forgotBusy || forgotCooldown > 0) return
+
+        val email = forgotEmail.trim()
+        if (!email.contains('@') || email.length < 5) {
+            forgotError = "Masukkan alamat email yang valid."
+            return
+        }
+
+        viewModelScope.launch {
+            forgotBusy = true
+            forgotError = null
+            try {
+                when (val r = auth.requestPasswordReset(email)) {
+                    is PasswordResetRequestResult.Sent -> {
+                        forgotStage = ForgotStage.CODE
+                        forgotInfo = r.message
+                        startForgotCooldown(OTP_RESEND_COOLDOWN_SECONDS)
+                    }
+                    is PasswordResetRequestResult.Cooldown -> {
+                        forgotStage = ForgotStage.CODE
+                        forgotError = r.message
+                        startForgotCooldown(r.retryAfterSeconds ?: OTP_RESEND_COOLDOWN_SECONDS)
+                    }
+                    is PasswordResetRequestResult.Failed -> forgotError = r.message
+                }
+            } catch (e: Exception) {
+                forgotError = e.message?.takeIf { it.isNotBlank() }
+                    ?: "Tidak dapat terhubung ke server. Coba lagi."
+            } finally {
+                forgotBusy = false
+            }
+        }
+    }
+
+    /** Langkah 2: tukar kode dengan kata sandi baru. */
+    fun submitPasswordReset() {
+        if (forgotBusy) return
+
+        if (forgotCode.length != OTP_CODE_LENGTH) {
+            forgotError = "Kode reset terdiri dari $OTP_CODE_LENGTH digit."
+            return
+        }
+        if (forgotPassword.length < 8) {
+            forgotError = "Kata sandi minimal 8 karakter."
+            return
+        }
+        if (forgotPassword != forgotPasswordConfirmation) {
+            forgotError = "Konfirmasi kata sandi tidak sama."
+            return
+        }
+
+        viewModelScope.launch {
+            forgotBusy = true
+            forgotError = null
+            try {
+                when (val r = auth.submitPasswordReset(
+                    email = forgotEmail.trim(),
+                    code = forgotCode,
+                    password = forgotPassword,
+                    passwordConfirmation = forgotPasswordConfirmation,
+                )) {
+                    is PasswordResetResult.Done -> {
+                        // Jangan simpan kode/sandi di state setelah sukses.
+                        forgotCode = ""
+                        forgotPassword = ""
+                        forgotPasswordConfirmation = ""
+                        forgotCooldownJob?.cancel()
+                        forgotCooldown = 0
+                        forgotInfo = r.message
+                        forgotStage = ForgotStage.DONE
+                    }
+                    is PasswordResetResult.Failed -> forgotError = r.message
+                }
+            } catch (e: Exception) {
+                forgotError = e.message?.takeIf { it.isNotBlank() }
+                    ?: "Tidak dapat terhubung ke server. Coba lagi."
+            } finally {
+                forgotBusy = false
+            }
+        }
+    }
+
+    /** Hitung mundur tombol "minta kode lagi"; nilai awal diset SINKRON. */
+    private fun startForgotCooldown(seconds: Int) {
+        forgotCooldownJob?.cancel()
+        forgotCooldown = maxOf(0, seconds)
+        forgotCooldownJob = viewModelScope.launch {
+            while (forgotCooldown > 0) {
+                delay(1_000)
+                forgotCooldown -= 1
+            }
+        }
     }
 
     private fun clearOtpFields() {

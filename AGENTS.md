@@ -105,6 +105,16 @@ bash scripts/update-lambda.sh            # or `--skip-test`
 - `users.firebase_uid` — unique, nullable, added by migration `2026_10_21_000000_add_firebase_uid_to_users_table`. Phone format: `PhoneNumber::VALIDATION_REGEX` (`+62|62|0` + `8[1-9]` + 6–9 digits), normalized to `08…`.
 - Native app uses Firebase Auth + googleid (`android-native/gradle/libs.versions.toml`) → `google-services.json` is mandatory for the native build. The Capacitor/web frontend has **no** Google auth client yet.
 
+## Reset kata sandi warga (kode email, Android saja)
+
+- `POST /api/auth/password/forgot` `{email}` → **selalu `200` generik** (`Jika email terdaftar…`), **tanpa** `reset_token`. `POST /api/auth/password/reset` `{email, code, password, password_confirmation}` → ganti sandi. Keduanya `throttle:10,1` (`routes/api.php`).
+- Penerima kode **hanya** `role=warga`, `banned_at IS NULL`, `email_verified_at NOT NULL`, dan email **bukan** `@telegram.jalankita.lokal`. Kelas: `App\Services\PasswordResetService`.
+- Challenge di **Cache** (bukan tabel): `password_reset:<sha256(email)>`, TTL 15 menit, kode HMAC-SHA256 `APP_KEY` + `hash_equals`. Cooldown 60 s dan batas 5 kirim/jam **dihitung untuk semua email** (anti-enumerasi) — `registerSendAttempt()` dipanggil **sebelum** `findEligibleUser()`. Angka di `config/password_reset.php` (`PASSWORD_RESET_*`).
+- Reset sukses: `forceFill(['password' => ...])` (cast `hashed` idempoten), **`$user->tokens()->delete()`** (semua perangkat logout), `LoginThrottleService::clear()`, `Log::info` audit, challenge dibuang.
+- Email dikirim **inline** (`ResetPasswordMail`, bukan `ShouldQueue`); produksi dengan `MAIL_MAILER=log` ditolak `503 MAIL_NOT_CONFIGURED`. Kode galat: `RESET_INVALID`, `RESET_EXPIRED`, `RESET_ATTEMPTS_EXCEEDED`, `RESET_COOLDOWN`, `RESET_SEND_LIMIT`, `RESET_WARGA_ONLY`, `EMAIL_SEND_FAILED`. 429 membawa `retry_after` detik.
+- Klien: **hanya Android native** (`feature/auth/ForgotPasswordScreen.kt`, state `ForgotStage` di `AuthViewModel`, pemetaan kode di `AuthRepository.apiErrorMessage`). Web sengaja belum punya halaman ini.
+- `cache:clear` membunuh challenge reset yang sedang berjalan (sama seperti OTP registrasi).
+
 ## Gotchas that bite
 
 - `VITE_API_BASE_URL` is baked at build time — changing `.env` alone does nothing; rebuild (`build:mobile`/Vercel).

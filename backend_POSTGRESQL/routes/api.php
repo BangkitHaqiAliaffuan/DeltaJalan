@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\NativeInspectionController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PciController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\ReportController;
@@ -71,6 +72,14 @@ Route::post('/auth/login', [AuthController::class, 'login'])->middleware('thrott
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 Route::post('/auth/register/verify', [AuthController::class, 'verifyRegistration'])->middleware('throttle:10,1');
 Route::post('/auth/register/resend', [AuthController::class, 'resendRegistration'])->middleware('throttle:10,1');
+
+/**
+ * Reset kata sandi warga lewat kode email.
+ * `forgot` selalu membalas 200 generik (anti-enumerasi); kode dikirim hanya
+ * untuk akun warga terverifikasi yang tidak diblokir.
+ */
+Route::post('/auth/password/forgot', [PasswordResetController::class, 'forgot'])->middleware('throttle:10,1');
+Route::post('/auth/password/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1');
 
 Route::post('/auth/google', [GoogleAuthController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/auth/google/complete', [GoogleAuthController::class, 'complete'])->middleware('throttle:10,1');

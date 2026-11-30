@@ -39,6 +39,18 @@ interface ApiService {
     @POST("auth/register/resend")
     suspend fun resendRegistration(@Body body: ResendRegistrationRequest): RegisterResponse
 
+    /**
+     * POST /api/auth/password/forgot — kirim kode reset kata sandi warga.
+     * Respons selalu 200 generik (tidak membocorkan apakah email terdaftar);
+     * 429 membawa `retry_after` detik untuk hitung mundur.
+     */
+    @POST("auth/password/forgot")
+    suspend fun forgotPassword(@Body body: ForgotPasswordRequest): PasswordActionResponse
+
+    /** POST /api/auth/password/reset — tukar kode dengan kata sandi baru. */
+    @POST("auth/password/reset")
+    suspend fun resetPassword(@Body body: PasswordResetRequest): PasswordActionResponse
+
     /** POST /api/auth/google — tukar Firebase ID token dengan sesi/onboarding. */
     @POST("auth/google")
     suspend fun googleLogin(@Body body: GoogleLoginRequest): GoogleLoginResponse

@@ -16,14 +16,19 @@ use Illuminate\Http\JsonResponse;
  */
 final class ApiError
 {
-    /** Respons error langsung (dipakai saat handler masih bisa `return`). */
-    public static function fail(string $message, int $status, string $code): JsonResponse
+    /** Respons error langsung (dipakai saat handler masih bisa `return`).
+     *
+     * `$extra` menampung field tambahan yang dibutuhkan klien — mis.
+     * `retry_after` (detik) pada 429 agar aplikasi bisa mulai hitung mundur
+     * tanpa menebak dari teks pesan.
+     */
+    public static function fail(string $message, int $status, string $code, array $extra = []): JsonResponse
     {
-        return response()->json([
+        return response()->json(array_merge([
             'success' => false,
             'message' => $message,
             'error_code' => $code,
-        ], $status);
+        ], $extra), $status);
     }
 
     /**
