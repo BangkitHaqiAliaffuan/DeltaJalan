@@ -260,13 +260,22 @@ class DashboardViewModel @Inject constructor(
     var surveyDetailError by mutableStateOf<String?>(null)
         private set
 
-    /** Muat daftar sesi patroli tim. */
+    /**
+     * Muat kunjungan inspeksi tim **hari ini** yang masih aktif.
+     *
+     * Tanpa filter, `/survei` mengembalikan SELURUH baris tim — termasuk baris
+     * "ruas jalan" tanpa tanggal (`assignRoads`) dan kunjungan hari-hari lalu yang
+     * tidak bisa dikerjakan lagi. Sejak penjadwalan dihapus, daftar ini adalah
+     * satu-satunya sumber kerja petugas, jadi harus berupa daftar yang bisa
+     * langsung dibuka.
+     */
     fun loadSurveys() {
         if (surveysLoading) return
         viewModelScope.launch {
             surveysLoading = true
             try {
-                when (val r = surveyRepo.list()) {
+                // "today" dihitung server (zona waktu aplikasi), bukan jam perangkat.
+                when (val r = surveyRepo.list(status = "aktif", tanggalPatroli = "today")) {
                     is DashboardResult.Success -> surveys = r.data
                     is DashboardResult.Error -> errorMessage = r.message
                 }
@@ -307,16 +316,6 @@ class DashboardViewModel @Inject constructor(
     fun clearSurveyDetail() {
         surveyDetail = null
         surveyDetailError = null
-    }
-
-    /**
-     * Segarkan sesi + daftar setelah laporan baru (padanan invalidateQueries web):
-     * angka `reports_count` dan daftar laporan harus ikut bertambah.
-     */
-    fun refreshAfterLapor(surveyId: String) {
-        loadSurveyDetail(surveyId)
-        loadSurveys()
-        refreshInspectionTasks()
     }
 
     /** Muat halaman riwayat; reset=true mulai dari halaman 1 (ganti filter/cari). */

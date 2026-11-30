@@ -107,7 +107,7 @@ fun SupervisorDashboardScreen(
                     color = TextMuted,
                     fontSize = 13.sp,
                 )
-                Spacer(Modifier.height(12.dp))
+                // (jarak ekstra dihapus bersama kartu jadwal)
                 Spacer(Modifier.height(8.dp))
                 // Tombol Export Rekap Laporan Bulanan (PDF / Excel).
                 Row(
@@ -151,7 +151,7 @@ fun SupervisorDashboardScreen(
                         vm.selectTab("menunggu")
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                // (jarak ekstra dihapus bersama kartu jadwal)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatCard(AppIcon.Assignment, "Ditugaskan", s.ditugaskan, BrandBlue, Modifier.weight(1f))
                     StatCard(AppIcon.Construction, "Diperbaiki", s.sedangDiperbaiki, SuccessGreen, Modifier.weight(1f))

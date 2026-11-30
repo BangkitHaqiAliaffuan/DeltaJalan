@@ -324,18 +324,16 @@ function HomePage() {
           </section>
 
           <section className="mb-6">
-            <div className="grid grid-cols-2 gap-3">
-              <Link
-                to="/my-reports"
-                className="flex items-center gap-3 p-4 bg-white border border-[#E2E8F0] rounded-lg hover:bg-gray-50 transition-colors"
-              >
-                <Icon name="description" className="!text-2xl text-primary" />
-                <div className="flex flex-col">
-                  <span className="font-semibold text-sm text-[#0F172A]">Laporan Saya</span>
-                  <span className="text-xs text-[#475569]">Lihat riwayat</span>
-                </div>
-              </Link>
-            </div>
+            <Link
+              to="/my-reports"
+              className="flex items-center gap-3 p-4 bg-white border border-[#E2E8F0] rounded-lg hover:bg-gray-50 transition-colors"
+            >
+              <Icon name="description" className="!text-2xl text-primary" />
+              <div className="flex flex-col">
+                <span className="font-semibold text-sm text-[#0F172A]">Laporan Saya</span>
+                <span className="text-xs text-[#475569]">Lihat riwayat</span>
+              </div>
+            </Link>
           </section>
 
           <section className="px-4 mb-8">

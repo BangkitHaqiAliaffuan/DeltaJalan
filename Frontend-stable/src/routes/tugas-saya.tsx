@@ -290,7 +290,7 @@ function TugasSayaPage() {
                   : "text-white/80 hover:text-white"
               }`}
             >
-              Patroli
+              Inspeksi
             </button>
             <button
               onClick={() => handleTabChange("perbaikan")}
@@ -380,7 +380,7 @@ function PatroliSection({ isFetching, tasks }: { isFetching: boolean; tasks: Sur
       {!isFetching && tasks.length === 0 && (
         <div className="text-center py-12 text-[#476788]">
           <Icon name="inbox" className="!text-5xl mb-3 opacity-30" />
-          <p className="font-body-md text-body-md">Tidak ada shift untuk hari ini</p>
+          <p className="font-body-md text-body-md">Tidak ada kunjungan inspeksi hari ini</p>
         </div>
       )}
 

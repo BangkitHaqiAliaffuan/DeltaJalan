@@ -95,7 +95,7 @@ fun TugasScreen(
             vm.surveys.isEmpty() -> item(key = "patrol-empty") {
                 EmptyState(
                     icon = AppIcon.CalendarMonth,
-                    title = "Belum ada sesi patroli",
+                    title = "Belum ada kunjungan inspeksi",
                     subtitle = "Kunjungan inspeksi dari supervisor akan muncul di sini",
                 )
             }
@@ -364,7 +364,7 @@ private fun PatrolSessionRow(task: SurveyTask, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                task.roadName ?: task.kecamatan?.let { "Patroli Kec. $it" } ?: "Sesi Patroli",
+                task.roadName ?: task.kecamatan?.let { "Inspeksi Kec. $it" } ?: "Kunjungan Inspeksi",
                 color = TextDark, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )

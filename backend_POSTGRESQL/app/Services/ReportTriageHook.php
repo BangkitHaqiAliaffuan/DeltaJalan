@@ -99,8 +99,8 @@ class ReportTriageHook
         }
 
         $note = self::NEEDS_INSPECTION_MARKER
-            .' Belum ada jadwal patroli untuk kecamatan '.$report->district
-            .'. Perlu penjadwalan manual oleh supervisor.';
+            .' Kunjungan inspeksi belum bisa dibuat otomatis untuk kecamatan '.$report->district
+            .'. Supervisor perlu menugaskan kunjungan manual.';
 
         if ($alasan !== null && $alasan !== '') {
             $note .= ' Alasan otomatis: '.$alasan.'.';
@@ -112,7 +112,7 @@ class ReportTriageHook
                 : $note,
         ]);
 
-        Log::warning('DeltaJalan: laporan perlu inspeksi tetapi belum ada jadwal patroli.', [
+        Log::warning('DeltaJalan: laporan perlu inspeksi tetapi kunjungan otomatis tidak bisa dibuat.', [
             'report_code' => $report->report_code,
             'district' => $report->district,
         ]);

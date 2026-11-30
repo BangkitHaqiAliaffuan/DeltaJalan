@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,8 +72,6 @@ import com.jalankita.app.feature.home.TugasScreen
 import com.jalankita.app.feature.home.components.DeltaTopBar
 import com.jalankita.app.feature.home.components.PetugasBottomNav
 import com.jalankita.app.feature.home.components.PetugasTab
-import com.jalankita.app.ui.components.AppIcon
-import com.jalankita.app.ui.theme.BrandBlue
 import com.jalankita.app.feature.warga.WargaScaffold
 import com.jalankita.app.feature.warga.WargaScreen
 import com.jalankita.app.feature.supervisor.SupervisorScaffold
