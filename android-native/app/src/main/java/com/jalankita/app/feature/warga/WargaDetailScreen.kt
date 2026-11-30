@@ -223,6 +223,26 @@ private fun WargaDetailBody(
                     onShowFullscreen = { idx -> fotoDibuka = idx },
                 )
             }
+        } else {
+            // Dulu blok foto hanya hilang tanpa penjelasan sehingga laporan tanpa
+            // berkas foto tampak seperti halaman rusak. Sekarang diberi placeholder
+            // eksplisit (server menandai kondisi ini lewat `has_photo`).
+            item(key = "photo-empty") {
+                DetailCard {
+                    Text(
+                        "Foto laporan tidak tersedia",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextDark,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Laporan ini tidak memiliki berkas foto yang bisa ditampilkan.",
+                        fontSize = 12.sp,
+                        color = TextMuted,
+                    )
+                }
+            }
         }
         item(key = "head") {
             DetailCard {

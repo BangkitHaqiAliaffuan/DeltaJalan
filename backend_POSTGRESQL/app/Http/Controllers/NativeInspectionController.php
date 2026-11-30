@@ -60,19 +60,49 @@ class NativeInspectionController extends Controller
     {
         $user = $request->user();
 
-        // Lingkup daftar: `active` (bawaan, perilaku lama), `submitted`, atau `all`.
+        // Lingkup daftar: `active` (bawaan, perilaku lama), `submitted`, `all`,
+        // atau `tanpa-jadwal` (khusus ADMIN: audit tugas yang tugas patrolinya tidak
+        // punya jadwal pekerjaan; supervisor sengaja tidak diberi akses).
         // Riwayat inspeksi petugas butuh `submitted` karena tugas yang sudah
         // dikirim sengaja tidak lagi muncul di daftar tugas aktif.
         $scope = strtolower((string) $request->query('status', 'active'));
         $statuses = match ($scope) {
             'submitted' => ['submitted'],
             'all' => array_merge(self::ACTIVE, ['submitted']),
+            'tanpa-jadwal' => self::ACTIVE,
             default => self::ACTIVE,
         };
 
         $query = SurveyTaskReport::with(['report', 'session.task', 'result.photos'])
             ->whereIn('status', $statuses)
             ->whereHas('session', fn ($session) => $session->where('status', 'active'));
+
+        if ($scope === 'tanpa-jadwal') {
+            // KHUSUS ADMIN. Supervisor tidak perlu melihat daftar ini: sumber tugas
+            // tanpa jadwal sudah ditutup di hulu (`queue()` menolak 422 dan UI tidak
+            // lagi memilih sesi tanpa tanggal). Daftar ini hanya alat audit untuk
+            // sisa data lama, sepadan dengan `inspections:cleanup-unscheduled`.
+            if ($user->role !== 'admin') {
+                return response()->json(['message' => 'Forbidden'], 403);
+            }
+            // Kebalikan dari penyaringan di bawah: hanya tugas yang jadwalnya tidak ada.
+            $query->whereHas('session.task', fn ($t) => $t->where(
+                fn ($w) => $w->whereNull('tanggal_patroli')->orWhere('status', 'dibatalkan')
+            ));
+        } elseif ($scope !== 'submitted') {
+            // ── Tugas tanpa jadwal pekerjaan disembunyikan dari petugas ────────
+            // Penanda jadwal adalah `survey_tasks.tanggal_patroli`, BUKAN
+            // `patrol_schedule_id`: kolom terakhir tidak pernah diisi generator
+            // jadwal (baru diperbaiki 2026-11-29), jadi memakainya akan
+            // menyembunyikan SELURUH tugas inspeksi.
+            // Pengecualian: assignment `started` tetap tampil — pekerjaan sedang
+            // berjalan dan hasilnya masih harus dikirim petugas.
+            $punyaJadwal = fn ($task) => $task->whereNotNull('tanggal_patroli')
+                ->where('status', '!=', 'dibatalkan');
+            $query->where(fn ($w) => $w->where('status', 'started')
+                ->orWhere('status', 'submitted')
+                ->orWhereHas('session.task', $punyaJadwal));
+        }
         if ($request->filled('date')) {
             $query->whereHas('session.task', fn ($task) => $task->whereDate('tanggal_patroli', $request->string('date')->toString()));
         }
@@ -220,6 +250,17 @@ class NativeInspectionController extends Controller
             return response()->json(['message' => 'survey_task_id wajib diisi.'], 422);
         }
         $task = SurveyTask::with('team')->findOrFail($taskId);
+
+        // ── Tolak tugas tanpa jadwal pekerjaan ────────────────────────────────
+        // Baris "ruas jalan" dari `TeamController::assignRoads` hidup di tabel yang
+        // sama tanpa `tanggal_patroli`, dan UI supervisor sempat memilihnya sebagai
+        // sesi aktif. Akibatnya petugas menerima tugas inspeksi tanpa jadwal.
+        if ($task->tanggal_patroli === null || $task->status !== 'aktif') {
+            return response()->json([
+                'message' => 'Tugas patroli ini tidak punya jadwal pekerjaan (tanggal patroli kosong atau sudah tidak aktif).',
+                'error_code' => 'TASK_WITHOUT_SCHEDULE',
+            ], 422);
+        }
         if ($session && ($session->status !== 'active' || $session->survey_task_id !== $task->id)) {
             return response()->json(['message' => 'Sesi tidak cocok.'], 422);
         }
@@ -335,6 +376,33 @@ class NativeInspectionController extends Controller
      * assignment lain, dan laporan kembali ke `Menunggu Review` agar muncul
      * lagi di daftar kandidat supervisor.
      */
+    /**
+     * Tutup sesi inspeksi bila tidak ada lagi tugas yang menunggu dikerjakan.
+     *
+     * `inspection_sessions.status` sebelumnya hanya pernah ditulis `active`,
+     * sehingga sesi lama tetap dianggap berjalan dan tugasnya terus muncul di
+     * daftar petugas. Sesi ditutup HANYA bila seluruh assignment sudah
+     * diterima/ditolak (tidak ada lagi status `assigned`/`started`/`submitted`).
+     */
+    private function closeSessionIfSettled(?string $sessionId): void
+    {
+        if ($sessionId === null) {
+            return;
+        }
+
+        $masihAda = SurveyTaskReport::where('inspection_session_id', $sessionId)
+            ->whereIn('status', self::BLOCKING)
+            ->exists();
+
+        if ($masihAda) {
+            return;
+        }
+
+        InspectionSession::whereKey($sessionId)
+            ->where('status', 'active')
+            ->update(['status' => 'submitted', 'submitted_at' => now(), 'updated_at' => now()]);
+    }
+
     public function cancel(Request $request, SurveyTaskReport $assignment): JsonResponse
     {
         $user = $request->user();
@@ -670,6 +738,8 @@ class NativeInspectionController extends Controller
                 // direview supaya tidak muncul terus di /inspection-results/pending.
                 $locked->update(['result' => 'reinspection_requested'] + $reviewFields);
                 $report->update(['status' => 'Ditugaskan']);
+                // Sesi lama tidak punya tugas tersisa: tugas reinpeksi hidup di sesi baru.
+                $this->closeSessionIfSettled($assignment->inspection_session_id);
 
                 return $newSession->load('assignments');
             }
@@ -708,12 +778,15 @@ class NativeInspectionController extends Controller
                     ? ['status' => 'Disetujui', 'priority' => $prioritasDariLokasi]
                     : ['status' => 'Disetujui']);
 
+                $this->closeSessionIfSettled($assignment->inspection_session_id);
+
                 return $locked->fresh(['report', 'photos']);
             }
 
             $locked->update(['result' => 'rejected'] + $reviewFields);
             $assignment->update(['status' => 'not_verified']);
             $report->update(['status' => 'Ditolak']);
+            $this->closeSessionIfSettled($assignment->inspection_session_id);
 
             return $locked->fresh(['report', 'photos']);
         });

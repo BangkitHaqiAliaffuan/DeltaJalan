@@ -86,6 +86,7 @@ class FixPatrolKecamatan extends Command
                         SurveyTask::create([
                             'id' => (string) Str::uuid(),
                             'team_id' => $schedule->team_id,
+                            'patrol_schedule_id' => $schedule->id,
                             'kecamatan' => $expectedKec,
                             'tanggal_patroli' => $tanggal,
                             'jam_mulai' => $schedule->jam_mulai ?? '09:00',

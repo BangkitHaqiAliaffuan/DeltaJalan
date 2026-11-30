@@ -132,6 +132,11 @@ private fun PatrolDetailBody(
         val today = Waktu.hariIniWib()
         tasks
             .filter { it.status == "aktif" }
+            // WAJIB punya tanggal: baris "ruas jalan" milik tim (`assignRoads`)
+            // hidup di tabel yang sama tanpa tanggal patroli. Sebelumnya baris
+            // itu terpilih sebagai sesi aktif (diurutkan paling awal), sehingga
+            // supervisor mengantrekan inspeksi ke tugas tanpa jadwal pekerjaan.
+            .filter { taskDate(it) != null }
             .sortedWith(
                 compareBy(
                     { taskDate(it)?.isBefore(today) ?: true },

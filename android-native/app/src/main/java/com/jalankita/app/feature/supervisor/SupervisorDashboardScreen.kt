@@ -290,11 +290,13 @@ fun SupervisorDashboardScreen(
                         )
                     }
                 }
+                // Status laporan kini hanya ditampilkan sebagai pill di dalam
+                // kartu (ReportCard → StatusBadge). Garis aksen warna di tepi
+                // kiri dihapus agar tidak ada dua penanda status sekaligus.
                 ReportCard(
                     report = r,
                     onClick = { onOpenDetail(r.id) },
                     showDeadline = true,
-                    accentColor = if (perluReview) WarningAmber else null,
                     primaryAction = if (perluReview) {
                         CardAction("Tinjau Laporan", AppIcon.ChevronRight) { onOpenDetail(r.id) }
                     } else {

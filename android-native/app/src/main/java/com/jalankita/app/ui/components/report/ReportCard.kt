@@ -22,8 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,8 +92,6 @@ fun ReportCard(
      * (mis. supervisor meninjau laporan). Aksi sekunder tetap lewat [actions].
      */
     primaryAction: CardAction? = null,
-    /** Garis aksen 4 dp di tepi kiri — penanda visual tanpa mengubah tata letak. */
-    accentColor: Color? = null,
 ) {
     val severityLabel = report.effectiveSeverity
     val severityColor = SEVERITY_COLOR[severityLabel ?: ""] ?: SLATE_500
@@ -120,19 +116,6 @@ fun ReportCard(
             .fillMaxWidth()
             .clip(shape)
             .background(Color.White)
-            .then(
-                if (accentColor != null) {
-                    Modifier.drawWithContent {
-                        drawContent()
-                        drawRect(
-                            color = accentColor,
-                            size = Size(4.dp.toPx(), size.height),
-                        )
-                    }
-                } else {
-                    Modifier
-                },
-            )
             .border(borderWidth, borderColor, shape)
             .clickable(onClick = onClick),
     ) {

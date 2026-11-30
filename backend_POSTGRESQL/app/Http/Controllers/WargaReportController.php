@@ -380,6 +380,24 @@ class WargaReportController extends Controller
         // Alur warga menyimpan foto utama hanya di baris reports, bukan di report_photos.
         $reportData['photos'] = Report::ensurePrimaryPhotoInPhotos($reportData['photos'] ?? [], $report);
 
+        // ── Kontrak eksplisit untuk klien ─────────────────────────────────────
+        // Klien tidak boleh menebak apakah laporan punya foto: dulu halaman detail
+        // menyembunyikan seluruh blok foto tanpa penjelasan ketika `photos` kosong.
+        // `has_photo` + `primary_photo_url` membuat kondisi itu bisa ditampilkan
+        // sebagai placeholder yang jelas.
+        $reportData['has_photo'] = count($reportData['photos']) > 0;
+        $reportData['primary_photo_url'] = $reportData['photos'][0]['image_original_url'] ?? null;
+
+        if (! $reportData['has_photo']) {
+            // Laporan warga/telegram WAJIB punya foto saat dibuat (validasi `images`),
+            // jadi kondisi ini menandakan berkas hilang dari disk atau data lama.
+            Log::warning('Warga report tanpa foto pada detail.', [
+                'report_id' => $report->id,
+                'report_code' => $report->report_code,
+                'image_original_path' => $report->image_original_path,
+            ]);
+        }
+
         // Transform after_photos: expose only needed fields
         $reportData['after_photos'] = $report->afterPhotos->map(fn ($ap) => [
             'id' => $ap->id,

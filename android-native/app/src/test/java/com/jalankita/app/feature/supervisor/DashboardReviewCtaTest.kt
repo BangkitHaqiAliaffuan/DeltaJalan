@@ -12,8 +12,9 @@ import org.junit.Test
  * kartu statistik "Perlu Review" tidak bisa diketuk sama sekali.
  *
  * Aturannya sekarang: laporan berstatus "Menunggu Review" mendapat tombol
- * lebar penuh berlabel, plus aksen warna, dan kartu statistiknya membuka tab
- * antrean.
+ * lebar penuh berlabel, kartu statistiknya membuka tab antrean, dan status
+ * laporan HANYA ditampilkan sebagai pill di dalam kartu (garis aksen warna di
+ * tepi kiri dihapus atas permintaan pengguna).
  */
 class DashboardReviewCtaTest {
 
@@ -39,9 +40,22 @@ class DashboardReviewCtaTest {
     }
 
     @Test
-    fun `status menunggu review memakai aksen`() {
+    fun `kartu tidak memakai aksen warna di tepi kiri`() {
         assertTrue(
-            dashboard.contains("accentColor = if (perluReview)"),
+            "aksen kiri sudah dihapus; status cukup lewat pill di kartu",
+            !dashboard.contains("accentColor"),
+        )
+        val rc = File(akar, "ui/components/report/ReportCard.kt").readText()
+        assertTrue("ReportCard tidak boleh lagi punya parameter accentColor", !rc.contains("accentColor"))
+        assertTrue("gambar aksen drawRect harus hilang", !rc.contains("drawWithContent"))
+    }
+
+    @Test
+    fun `status laporan tampil di dalam kartu`() {
+        val rc = File(akar, "ui/components/report/ReportCard.kt").readText()
+        assertTrue(
+            "kartu harus menampilkan pill status laporan",
+            rc.contains("StatusBadge(") && rc.contains("raw = report.status"),
         )
     }
 
@@ -68,10 +82,9 @@ class DashboardReviewCtaTest {
     }
 
     @Test
-    fun `ReportCard mendukung aksi utama dan aksen`() {
+    fun `ReportCard mendukung aksi utama`() {
         val rc = File(akar, "ui/components/report/ReportCard.kt").readText()
         assertTrue(rc.contains("primaryAction: CardAction? = null"))
-        assertTrue(rc.contains("accentColor: Color? = null"))
         assertTrue(rc.contains("BrandPrimaryButton("))
     }
 }

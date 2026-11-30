@@ -53,6 +53,12 @@ class PatrolScheduleController extends Controller
                     $batch[] = [
                         'id' => (string) Str::uuid(),
                         'team_id' => $schedule->team_id,
+                        // Relasi ke jadwal WAJIB disimpan: tanpa ini tidak ada cara
+                        // membedakan tugas hasil generate dari baris "ruas jalan"
+                        // (`TeamController::assignRoads`) yang tidak punya jadwal.
+                        // Sebelumnya kolom ini selalu NULL sehingga daftar inspeksi
+                        // bisa menampilkan tugas yang jadwalnya tidak diketahui.
+                        'patrol_schedule_id' => $schedule->id,
                         'kecamatan' => $kec,
                         'tanggal_patroli' => $tanggal,
                         'jam_mulai' => $schedule->jam_mulai ?? '09:00',
