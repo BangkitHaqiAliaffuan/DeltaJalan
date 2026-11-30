@@ -330,8 +330,8 @@ function HomePage() {
             >
               <Icon name="description" className="!text-2xl text-primary" />
               <div className="flex flex-col">
-                <span className="font-semibold text-sm text-[#0F172A]">Laporan Saya</span>
-                <span className="text-xs text-[#475569]">Lihat riwayat</span>
+                <span className="font-semibold text-sm text-[#0F172A]">Laporan Ditangani</span>
+                <span className="text-xs text-[#475569]">Laporan yang pernah diurus</span>
               </div>
             </Link>
           </section>
@@ -339,7 +339,7 @@ function HomePage() {
           <section className="px-4 mb-8">
             <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
               <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC]">
-                <h4 className="text-[15px] font-bold text-[#0F172A]">Laporan Terbaru</h4>
+                <h4 className="text-[15px] font-bold text-[#0F172A]">Laporan Ditangani Terbaru</h4>
                 <Link
                   to="/my-reports"
                   className="text-[13px] font-semibold text-[#1e40af] hover:text-[#173bab] transition-colors flex items-center gap-1"

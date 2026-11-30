@@ -15,7 +15,7 @@ const PETUGAS_MENU: MenuItem[] = [
   { icon: "home", label: "Beranda", to: "/home" },
   { icon: "map", label: "Peta", to: "/map" },
   { icon: "assignment", label: "Tugas Saya", to: "/tugas-saya" },
-  { icon: "description", label: "Laporan Saya", to: "/my-reports" },
+  { icon: "description", label: "Laporan Ditangani", to: "/my-reports" },
 ];
 
 const SUPERVISOR_MENU: MenuItem[] = [

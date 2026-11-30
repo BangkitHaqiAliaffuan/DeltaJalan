@@ -109,7 +109,7 @@ enum class PetugasTab(val label: String) {
     BERANDA("Beranda"),
     TUGAS("Tugas"),
     PETA("Peta"),
-    LAPORAN("Laporan"),
+    LAPORAN("Ditangani"),
     RIWAYAT("Riwayat"),
 }
 

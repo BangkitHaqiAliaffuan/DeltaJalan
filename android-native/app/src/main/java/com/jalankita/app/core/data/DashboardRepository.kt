@@ -24,7 +24,9 @@ class DashboardRepository @Inject constructor(
     /** GET /api/reports?user_reports=true&limit= — laporan milik sendiri. */
     suspend fun myReports(limit: Int = 10): DashboardResult<List<ReportItemDto>> =
         runCatchingDashboard {
-            val res = api.reports(userReports = true, limit = limit)
+            // Sejak petugas tidak lagi membuat laporan, kartu "Terbaru" menampilkan
+            // laporan yang ia tangani (milik timnya) — scope bawaan petugas di server.
+            val res = api.reports(limit = limit)
             if (!res.success) throw Exception(res.message ?: "Gagal memuat laporan.")
             res.data.orEmpty()
         }
@@ -37,7 +39,7 @@ class DashboardRepository @Inject constructor(
             res.data.orEmpty()
         }
 
-    /** GET /api/reports?user_reports=true — halaman Riwayat (dengan filter status). */
+    /** GET /api/reports — laporan yang pernah ditangani (milik tim + milik sendiri). */
     suspend fun history(
         limit: Int = 20,
         page: Int = 1,
@@ -45,7 +47,6 @@ class DashboardRepository @Inject constructor(
         query: String? = null,
     ): DashboardResult<HistoryPage> = runCatchingDashboard {
         val res = api.reports(
-            userReports = true,
             limit = limit,
             page = page,
             status = status,

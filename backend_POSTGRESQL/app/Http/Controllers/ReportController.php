@@ -841,6 +841,11 @@ class ReportController extends Controller
                     ->orWhere('assigned_team_id', $user->team_id);
             });
             $query->whereNotIn('status', ['Diedit']);
+        } elseif ($user->role === 'warga') {
+            // Pertahanan berlapis: warga tidak punya urusan dengan daftar laporan
+            // global. Tanpa blok ini, memanggil GET /reports tanpa `user_reports`
+            // akan mengembalikan SELURUH laporan warga lain.
+            $query->where('user_id', $user->id);
         }
 
         // Supervisor hanya melihat laporan yang di-assign ke dirinya
@@ -969,6 +974,10 @@ class ReportController extends Controller
                 return [
                     'id' => $report->id,
                     'report_code' => $report->report_code,
+                    // Pemilik laporan — dipakai klien untuk membedakan "laporan
+                    // yang saya buat" vs "laporan tim yang saya tangani"
+                    // (mis. tombol Hapus hanya untuk pemilik).
+                    'user_id' => $report->user_id,
                     'reporter_name' => $report->reporter_name,
                     'road_name' => $report->road_name,
                     'district' => $report->district,

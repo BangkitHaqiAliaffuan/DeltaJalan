@@ -43,11 +43,17 @@ export function useStats(token: string) {
   });
 }
 
+/**
+ * Laporan yang pernah ditangani petugas (milik tim + milik sendiri).
+ *
+ * Sebelumnya memakai `user_reports=true` (hanya laporan buatan sendiri);
+ * sejak petugas berhenti membuat laporan, daftar ini memakai scope petugas
+ * bawaan server agar kartu "Terbaru" konsisten dengan halaman Ditangani.
+ */
 export function useRecentReports(token: string, limit = 10) {
   return useQuery({
-    queryKey: ["reports", "user_reports", limit],
-    queryFn: () =>
-      authFetch<Laporan[]>(`${API_BASE_URL}/reports?user_reports=true&limit=${limit}`, token),
+    queryKey: ["reports", "handled", limit],
+    queryFn: () => authFetch<Laporan[]>(`${API_BASE_URL}/reports?limit=${limit}`, token),
     enabled: !!token,
     staleTime: 60_000,
     refetchInterval: 120_000,

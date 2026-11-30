@@ -80,6 +80,8 @@ export interface BatchStoreResponse {
 
 export interface Laporan {
   id: string;
+  /** Pemilik laporan — dipakai membedakan "milik sendiri" vs "laporan tim". */
+  user_id?: number | null;
   report_code: string;
   reporter_name: string;
   road_name: string;

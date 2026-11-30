@@ -6,7 +6,7 @@ const PETUGAS_ITEMS = [
   { to: "/home", icon: "home", label: "Beranda" },
   { to: "/tugas-saya", icon: "assignment", label: "Tugas" },
   { to: "/map", icon: "map", label: "Peta" },
-  { to: "/my-reports", icon: "description", label: "Laporan" },
+  { to: "/my-reports", icon: "description", label: "Ditangani" },
 ] as const;
 
 const SUPERVISOR_ITEMS = [

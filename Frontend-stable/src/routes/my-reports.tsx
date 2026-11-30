@@ -1,16 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Icon } from "@/components/jk/Icon";
 import { PageLayout } from "@/components/jk/PageLayout";
 import { ReportCard, ReportCardSkeleton } from "@/components/jk/ReportCard";
 import { ConfirmDialog } from "@/components/jk/ConfirmDialog";
 import { API_BASE_URL } from "@/lib/aiStore";
-import { getToken } from "@/lib/auth";
+import { getCurrentUser, getToken } from "@/lib/auth";
 import type { Laporan } from "@/types/laporan";
 
 export const Route = createFileRoute("/my-reports")({
   component: MyReportsPage,
-  head: () => ({ meta: [{ title: "Laporan Saya — DeltaJalan" }] }),
+  head: () => ({ meta: [{ title: "Laporan Ditangani — DeltaJalan" }] }),
 });
 
 const FILTERS = [
@@ -50,6 +50,16 @@ function MyReportsPage() {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const token = getToken();
+  const user = getCurrentUser();
+  const navigate = useNavigate();
+
+  // Halaman ini khusus petugas: daftar laporan yang pernah ditangani
+  // (milik tim + milik sendiri). Warga memakai /warga/laporan.
+  useEffect(() => {
+    if (user && user.role !== "petugas") {
+      navigate({ to: user.role === "warga" ? "/warga" : "/home", replace: true });
+    }
+  }, [user, navigate]);
 
   useEffect(() => {
     loadLaporan();
@@ -60,7 +70,7 @@ function MyReportsPage() {
   async function loadLaporan() {
     setIsLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/reports?user_reports=true&limit=20`, {
+      const res = await fetch(`${API_BASE_URL}/reports?limit=20`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (res.ok) {
@@ -106,13 +116,20 @@ function MyReportsPage() {
     return laporan.filter((r) => matchFilter(r, activeFilter) && matchSearch(r, searchQuery));
   }, [laporan, activeFilter, searchQuery]);
 
+  // Tombol Hapus/Edit hanya sah untuk laporan milik sendiri: server menolak
+  // petugas yang bukan pemilik (`ReportController::destroy/mulaiEdit`).
+  const isMine = useCallback(
+    (r: Laporan) => r.user_id != null && String(r.user_id) === String(user?.id ?? ""),
+    [user?.id],
+  );
+
   const handleRefresh = useCallback(async () => {
     await loadLaporan();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <PageLayout
-      title="Laporan Saya"
+      title="Laporan Ditangani"
       right={
         <button className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container-low">
           <Icon name="filter_list" className="text-on-surface-variant" />
@@ -191,7 +208,7 @@ function MyReportsPage() {
               <p className="font-body-md text-body-md mb-1">
                 {searchQuery || activeFilter !== "all"
                   ? "Laporan tidak ditemukan"
-                  : "Belum ada laporan."}
+                  : "Belum ada laporan yang ditangani."}
               </p>
               {searchQuery || activeFilter !== "all" ? (
                 <button
@@ -214,7 +231,7 @@ function MyReportsPage() {
                   // ── TRUST SCORE [NONAKTIF] — showTrust: true dihapus
                   options={{ showTrust: false }}
                   actions={[
-                    ...(c.status === "Menunggu Review" || c.status === "Ditinjau"
+                    ...(isMine(c) && (c.status === "Menunggu Review" || c.status === "Ditinjau")
                       ? [
                           {
                             label: "Hapus",

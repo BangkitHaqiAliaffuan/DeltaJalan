@@ -34,7 +34,7 @@ import com.jalankita.app.ui.theme.TextDark
 import com.jalankita.app.ui.theme.TextMuted
 
 /**
- * Aksi cepat Beranda: "Laporan Saya". Tombol Upload dihapus karena laporan
+ * Aksi cepat Beranda: "Laporan Ditangani". Tombol Upload dihapus karena laporan
  * hanya dibuat warga — petugas mencatat temuan lewat inspeksi.
  */
 @Composable
@@ -61,16 +61,16 @@ fun QuickActions(
                 modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Laporan Saya", color = TextDark, fontSize = 14.sp,
+                Text("Laporan Ditangani", color = TextDark, fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Lihat riwayat", color = TextMuted, fontSize = 12.sp,
+                Text("Laporan yang pernah diurus", color = TextMuted, fontSize = 12.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
-/** Header + footer kartu "Laporan Terbaru" — port home.tsx:380-389,464-470. */
+/** Header + footer kartu "Laporan Ditangani Terbaru" — port home.tsx:380-389,464-470. */
 @Composable
 fun LatestHeader(
     total: Int,
@@ -89,7 +89,7 @@ fun LatestHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Laporan Terbaru",
+                text = "Laporan Ditangani Terbaru",
                 color = TextDark, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
@@ -145,7 +145,7 @@ fun RecentEmptyCard(modifier: Modifier = Modifier) {
                 modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.height(16.dp))
-        Text("Belum ada laporan", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("Belum ada laporan yang ditangani", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
         Text("Upload laporan pertama Anda untuk mulai.", color = TextMuted, fontSize = 13.sp)
     }

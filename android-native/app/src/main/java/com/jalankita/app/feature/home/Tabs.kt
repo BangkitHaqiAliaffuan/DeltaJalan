@@ -151,7 +151,7 @@ private val HISTORY_FILTERS: List<Pair<String, String?>> = listOf(
     "Ditolak" to "ditolak",
 )
 
-/** Tab Laporan — riwayat laporan sendiri + cari + filter status (replikasi my-reports). */
+/** Tab Laporan — laporan yang pernah ditangani petugas/timnya + cari + filter status. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RiwayatScreen(
@@ -230,8 +230,8 @@ fun RiwayatScreen(
                 if (!vm.historyLoading && vm.history.isEmpty()) {
                     item(key = "empty") {
                         EmptyState(
-                            title = "Belum ada laporan",
-                            subtitle = "Upload laporan pertama Anda untuk mulai.",
+                            title = "Belum ada laporan yang ditangani",
+                            subtitle = "Laporan warga yang ditugaskan ke tim Anda akan muncul di sini.",
                         )
                     }
                 } else {
