@@ -727,10 +727,6 @@ private fun MainScaffold(
                             inspectionAssignmentId = id
                             onNavigate(MainScreen.INSPECTION_DETAIL)
                         },
-                        onOpenSession = { sid ->
-                            surveyId = sid
-                            onNavigate(MainScreen.PATROL_SESSION)
-                        },
                         modifier = Modifier.padding(inner),
                     )
                     MainScreen.PETA -> PetugasPetaScreen(

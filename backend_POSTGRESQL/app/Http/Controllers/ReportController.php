@@ -834,6 +834,11 @@ class ReportController extends Controller
             if ($user->team_id) {
                 $query->where('assigned_team_id', $user->team_id);
                 $query->whereNotIn('status', ['Diedit']);
+            } elseif ($user->role === 'petugas') {
+                // Petugas tanpa tim tidak punya tugas tim. Tanpa blok ini filter
+                // `team_tasks` tidak menambahkan apa pun sehingga daftar berisi
+                // SELURUH laporan aplikasi (kebocoran data lintas tim).
+                $query->whereRaw('1 = 0');
             }
         } elseif ($user->role === 'petugas') {
             $query->where(function ($q) use ($user) {
@@ -898,6 +903,19 @@ class ReportController extends Controller
             $query->whereIn('assigned_team_id', $teamIds);
         } elseif ($request->filled('upr_id')) {
             $query->where('assigned_team_id', $request->input('upr_id'));
+        }
+
+        // Filter by kecamatan (dipakai chip wilayah di halaman Tugas petugas).
+        // Dicocokkan case-insensitive karena nilai kolom berasal dari form/EXIF.
+        if ($request->filled('district')) {
+            $query->whereRaw('LOWER(district) = ?', [mb_strtolower(trim((string) $request->input('district')))]);
+        }
+
+        // Pekerjaan yang tuntas hari ini (KPI "Selesai Hari Ini" di halaman Tugas).
+        // `perbaikan_selesai_at` satu-satunya penanda waktu penyelesaian fisik.
+        if ($request->boolean('selesai_hari_ini')) {
+            $query->where('status', 'Selesai')
+                ->whereDate('perbaikan_selesai_at', now()->toDateString());
         }
 
         // Filter by severity

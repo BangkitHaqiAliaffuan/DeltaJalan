@@ -166,6 +166,14 @@ interface ApiService {
         @Query("page") page: Int? = null,
         @Query("status") status: String? = null,
         @Query("q") q: String? = null,
+        /** `kritis` (≤40) · `sedang` (41–70) · `baik` (≥71) — ReportController::index. */
+        @Query("pci") pci: String? = null,
+        /** `terlambat` / `tepat_waktu` — dipakai KPI dan filter tenggat. */
+        @Query("status_deadline") statusDeadline: String? = null,
+        /** Hanya pekerjaan tuntas hari ini (KPI "Selesai Hari Ini"). */
+        @Query("selesai_hari_ini") selesaiHariIni: Boolean? = null,
+        @Query("sort_by") sortBy: String? = null,
+        @Query("order") order: String? = null,
     ): ReportListResponse
 
     /** GET /api/reports/{id} — detail satu laporan (403 bila bukan milik/tim). */

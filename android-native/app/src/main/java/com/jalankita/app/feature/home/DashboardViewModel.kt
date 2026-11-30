@@ -219,14 +219,74 @@ class DashboardViewModel @Inject constructor(
     var allTeamTasksLoading by mutableStateOf(false)
         private set
 
-    /** Daftar penuh tugas tim untuk tab Tugas (melebihi limit=3 Beranda). */
-    fun loadAllTeamTasks() {
+    // ── Tab Perbaikan Aktif: pagination + filter server-side ──────────────
+    var teamTaskTotal by mutableStateOf(0)
+        private set
+    var teamTaskPage by mutableStateOf(1)
+        private set
+    var teamTaskLastPage by mutableStateOf(1)
+        private set
+    var teamTaskQuery by mutableStateOf("")
+        private set
+    var teamTaskStatus by mutableStateOf<String?>(null)
+        private set
+    var teamTaskPci by mutableStateOf<String?>(null)
+        private set
+    var teamTaskSort by mutableStateOf(TeamTaskSort.PCI)
+        private set
+    var teamTaskKpi by mutableStateOf(TeamTaskKpi())
+        private set
+    var teamTaskKpiLoading by mutableStateOf(false)
+        private set
+
+    fun updateTeamTaskQuery(value: String) { teamTaskQuery = value }
+
+    fun submitTeamTaskQuery() = loadTeamTasks(reset = true)
+
+    fun applyTeamTaskStatus(value: String?) {
+        teamTaskStatus = value
+        loadTeamTasks(reset = true)
+    }
+
+    fun applyTeamTaskPci(value: String?) {
+        teamTaskPci = value
+        loadTeamTasks(reset = true)
+    }
+
+    fun applyTeamTaskSort(value: TeamTaskSort) {
+        teamTaskSort = value
+        loadTeamTasks(reset = true)
+    }
+
+    /** Kompatibilitas pemanggil lama (refresh beranda) — selalu mulai dari halaman 1. */
+    fun loadAllTeamTasks() = loadTeamTasks(reset = true)
+
+    /**
+     * Satu halaman tugas perbaikan tim. `reset=true` mengulang dari halaman 1,
+     * selain itu menambah halaman berikutnya (tombol "Muat lebih banyak").
+     */
+    fun loadTeamTasks(reset: Boolean = false) {
         if (allTeamTasksLoading) return
         viewModelScope.launch {
             allTeamTasksLoading = true
             try {
-                when (val r = repo.teamTasks(limit = 20)) {
-                    is DashboardResult.Success -> allTeamTasks = r.data
+                val halaman = if (reset) 1 else teamTaskPage + 1
+                val r = repo.teamTaskPage(
+                    page = halaman,
+                    limit = 10,
+                    status = teamTaskStatus,
+                    query = teamTaskQuery,
+                    pci = teamTaskPci,
+                    sortBy = teamTaskSort.sortBy,
+                    order = teamTaskSort.order,
+                )
+                when (r) {
+                    is DashboardResult.Success -> {
+                        allTeamTasks = if (reset) r.data.items else allTeamTasks + r.data.items
+                        teamTaskPage = r.data.page
+                        teamTaskLastPage = r.data.lastPage
+                        teamTaskTotal = r.data.total
+                    }
                     is DashboardResult.Error -> errorMessage = r.message
                 }
             } catch (_: UnauthorizedException) {
@@ -235,6 +295,40 @@ class DashboardViewModel @Inject constructor(
                 errorMessage = e.message
             } finally {
                 allTeamTasksLoading = false
+            }
+        }
+    }
+
+    /**
+     * Angka KPI halaman Tugas: `stats` sudah memuat rusak berat & sedang
+     * dikerjakan; lewat tenggat dan "selesai hari ini" butuh query terpisah
+     * karena `/reports/stats` hanya memberi total, bukan per hari.
+     */
+    fun loadTeamTaskKpi() {
+        if (teamTaskKpiLoading) return
+        viewModelScope.launch {
+            teamTaskKpiLoading = true
+            try {
+                val terlambat = repo.teamTaskCount(statusDeadline = "terlambat")
+                val selesai = repo.teamTaskCount(selesaiHariIni = true)
+                teamTaskKpi = TeamTaskKpi(
+                    kritis = stats?.rusakBerat ?: 0,
+                    dikerjakan = stats?.sedangDiperbaiki ?: 0,
+                    terlambat = when (terlambat) {
+                        is DashboardResult.Success -> terlambat.data
+                        is DashboardResult.Error -> teamTaskKpi.terlambat
+                    },
+                    selesaiHariIni = when (selesai) {
+                        is DashboardResult.Success -> selesai.data
+                        is DashboardResult.Error -> teamTaskKpi.selesaiHariIni
+                    },
+                )
+            } catch (_: UnauthorizedException) {
+                sessionExpired = true
+            } catch (_: Exception) {
+                // KPI bersifat informatif — kegagalan tidak memblokir daftar tugas.
+            } finally {
+                teamTaskKpiLoading = false
             }
         }
     }
@@ -701,3 +795,28 @@ fun greetingForNow(): String {
         else -> "Selamat Sore"
     }
 }
+
+/**
+ * Opsi urut tab Perbaikan Aktif.
+ *
+ * Hanya tiga opsi yang didukung server (`allowedSortBy` di
+ * ReportController::index). Urutan "terdekat" tidak ditawarkan di Android
+ * karena backend tidak menghitung jarak.
+ */
+enum class TeamTaskSort(
+    val label: String,
+    val sortBy: String,
+    val order: String,
+) {
+    PCI("Paling Parah", "pci_score", "asc"),
+    DEADLINE("Deadline Terdekat", "deadline_resolusi", "asc"),
+    TERBARU("Terbaru", "created_at", "desc"),
+}
+
+/** Angka kartu ringkasan tab Tugas petugas. */
+data class TeamTaskKpi(
+    val kritis: Int = 0,
+    val dikerjakan: Int = 0,
+    val terlambat: Int = 0,
+    val selesaiHariIni: Int = 0,
+)

@@ -39,106 +39,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jalankita.app.core.network.SurveyTask
 import com.jalankita.app.core.network.UserDto
 import com.jalankita.app.ui.components.AppIcon
 import com.jalankita.app.feature.home.components.EmptyState
 import com.jalankita.app.ui.components.report.ReportCard
 import com.jalankita.app.feature.home.components.SectionHeader
-import com.jalankita.app.feature.home.components.SkeletonCard
 import com.jalankita.app.feature.home.ReportCardActions
 import com.jalankita.app.feature.home.components.formatDateShort
-import com.jalankita.app.ui.util.Waktu
 import com.jalankita.app.ui.theme.BrandBlue
-import com.jalankita.app.ui.theme.SuccessGreen
 import com.jalankita.app.ui.theme.TextDark
 import com.jalankita.app.ui.theme.TextMuted
 
-/** Tab Tugas — jadwal patroli tim + seluruh tugas perbaikan (read-only fase ini). */
-@Composable
-fun TugasScreen(
-    user: UserDto,
-    vm: DashboardViewModel,
-    inspectionVm: InspectionViewModel,
-    onOpenDetail: (String) -> Unit,
-    onOpenInspection: (String) -> Unit,
-    onOpenSession: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LaunchedEffect(user.id) {
-        vm.refresh(user)
-        vm.loadAllTeamTasks()
-        vm.loadSurveys()
-    }
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "inspection-h") {
-            SectionHeader(icon = AppIcon.CheckCircle, title = "Inspeksi Laporan")
-        }
-        item(key = "inspection-list") {
-            InspectionTaskListScreen(
-                user = user,
-                vm = inspectionVm,
-                onOpenAssignment = onOpenInspection,
-                showTitle = false,
-                modifier = Modifier.fillMaxWidth().height(260.dp),
-            )
-        }
-        item(key = "patrol-h") {
-            SectionHeader(icon = AppIcon.CalendarMonth, title = "Kunjungan Inspeksi Tim")
-        }
-        when {
-            vm.surveysLoading && vm.surveys.isEmpty() -> item(key = "patrol-skel") { SkeletonCard() }
-            vm.surveys.isEmpty() -> item(key = "patrol-empty") {
-                EmptyState(
-                    icon = AppIcon.CalendarMonth,
-                    title = "Belum ada kunjungan inspeksi",
-                    subtitle = "Kunjungan inspeksi dari supervisor akan muncul di sini",
-                )
-            }
-            else -> items(vm.surveys, key = { "survey-${it.id}" }) { task ->
-                PatrolSessionRow(task = task, onClick = { onOpenSession(task.id) })
-            }
-        }
-        item(key = "tasks-h") {
-            SectionHeader(icon = AppIcon.Construction, title = "Perbaikan Aktif")
-        }
-        if (vm.allTeamTasksLoading && vm.allTeamTasks.isEmpty()) {
-            item(key = "tasks-skel") { SkeletonCard() }
-        } else {
-            val active = vm.allTeamTasks.filter {
-                it.status == "Ditugaskan" || it.status == "Sedang Diperbaiki"
-            }
-            if (active.isEmpty()) {
-                item(key = "tasks-empty") {
-                    EmptyState(
-                        icon = AppIcon.CheckCircle,
-                        title = "Tidak ada tugas perbaikan aktif",
-                        subtitle = "Laporan yang ditugaskan ke timmu akan muncul di sini",
-                    )
-                }
-            } else {
-                items(active, key = { "alltask-${it.id}" }) { report ->
-                    ReportCard(
-                        report = report,
-                        onClick = { onOpenDetail(report.id) },
-                        actions = {
-                            ReportCardActions(
-                                report = report,
-                                user = user,
-                                vm = vm,
-                                onOpenDetail = onOpenDetail,
-                            )
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
 
 /** Filter status untuk tab Laporan — nilai dikirim apa adanya ke ?status= (server case-insensitive). */
 private val HISTORY_FILTERS: List<Pair<String, String?>> = listOf(
@@ -338,62 +249,4 @@ fun ProfilScreen(
     }
 }
 
-/**
- * Baris sesi patroli di tab Tugas — port task card tugas-saya.tsx PatroliSection.
- * Ketuk → detail sesi (tempat tombol tambah laporan).
- */
-@Composable
-private fun PatrolSessionRow(task: SurveyTask, onClick: () -> Unit) {
-    val aktif = task.status == "aktif"
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White)
-            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFEEF3FA)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(AppIcon.CalendarMonth, contentDescription = null, tint = BrandBlue, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                task.roadName ?: task.kecamatan?.let { "Inspeksi Kec. $it" } ?: "Kunjungan Inspeksi",
-                color = TextDark, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = listOfNotNull(
-                    task.kecamatan?.let { "Kec. $it" },
-                    task.tanggalPatroli?.let { Waktu.tanggalSaja(it) },
-                    task.alasanTugas?.replace("_", " "),
-                ).joinToString(" • "),
-                color = TextMuted, fontSize = 11.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            if (task.reportsCount > 0) {
-                Text("${task.reportsCount} laporan", color = TextMuted, fontSize = 11.sp)
-            }
-        }
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (aktif) Color(0xFFF0FDF4) else Color(0xFFF8FAFC))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
-        ) {
-            Text(
-                if (aktif) "Aktif" else "Selesai",
-                color = if (aktif) SuccessGreen else Color(0xFF94A3B8),
-                fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
-            )
-        }
-        Spacer(Modifier.width(6.dp))
-        Icon(AppIcon.ChevronRight, contentDescription = null, tint = TextMuted, modifier = Modifier.size(18.dp))
-    }
-}
+

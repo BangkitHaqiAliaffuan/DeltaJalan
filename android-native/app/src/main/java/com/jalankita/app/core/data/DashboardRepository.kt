@@ -39,6 +39,60 @@ class DashboardRepository @Inject constructor(
             res.data.orEmpty()
         }
 
+    /**
+     * GET /api/reports?team_tasks=1 — satu halaman tugas perbaikan tim.
+     *
+     * Semua filter dikerjakan server (q/status/pci/sort) supaya tugas ke-21 dan
+     * seterusnya tidak hilang. Sebelumnya hanya `teamTasks(limit=20)` tanpa
+     * parameter `page`, jadi daftar terpotong diam-diam.
+     */
+    suspend fun teamTaskPage(
+        page: Int = 1,
+        limit: Int = 10,
+        status: String? = null,
+        query: String? = null,
+        pci: String? = null,
+        sortBy: String? = null,
+        order: String? = null,
+    ): DashboardResult<HistoryPage> = runCatchingDashboard {
+        val res = api.reports(
+            teamTasks = true,
+            limit = limit,
+            page = page,
+            status = status?.takeIf { it.isNotBlank() },
+            q = query?.takeIf { it.isNotBlank() },
+            pci = pci?.takeIf { it.isNotBlank() },
+            sortBy = sortBy?.takeIf { it.isNotBlank() },
+            order = order?.takeIf { it.isNotBlank() },
+        )
+        if (!res.success) throw Exception(res.message ?: "Gagal memuat tugas perbaikan.")
+        HistoryPage(
+            items = res.data.orEmpty(),
+            total = res.total,
+            page = res.page,
+            lastPage = res.lastPage,
+        )
+    }
+
+    /**
+     * Dua angka KPI yang tidak ada di `/reports/stats` (yang hanya total, bukan
+     * per hari): tugas lewat tenggat dan pekerjaan yang tuntas hari ini.
+     * `limit=1` cukup karena yang dipakai hanya `total`.
+     */
+    suspend fun teamTaskCount(
+        statusDeadline: String? = null,
+        selesaiHariIni: Boolean = false,
+    ): DashboardResult<Int> = runCatchingDashboard {
+        val res = api.reports(
+            teamTasks = true,
+            limit = 1,
+            statusDeadline = statusDeadline?.takeIf { it.isNotBlank() },
+            selesaiHariIni = selesaiHariIni.takeIf { it },
+        )
+        if (!res.success) throw Exception(res.message ?: "Gagal memuat ringkasan tugas.")
+        res.total
+    }
+
     /** GET /api/reports — laporan yang pernah ditangani (milik tim + milik sendiri). */
     suspend fun history(
         limit: Int = 20,
