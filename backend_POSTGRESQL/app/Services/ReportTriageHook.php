@@ -9,13 +9,16 @@ use Illuminate\Support\Facades\Log;
 /**
  * Menyambungkan triase ke pengantrean inspeksi saat laporan warga dibuat.
  *
- * ── Tiga jalur ────────────────────────────────────────────────────────────
+ * ── Empat jalur ───────────────────────────────────────────────────────────
  *  A. Tidak perlu inspeksi  → laporan dibiarkan `Menunggu Review`
  *                             (supervisor me-review langsung).
  *  B. Perlu inspeksi + ada jadwal patroli → otomatis masuk antrean tugas petugas.
- *  C. Perlu inspeksi + TIDAK ada jadwal → laporan tetap tersimpan, diberi
- *                             penanda `[PERLU INSPEKSI]` agar supervisor
- *                             menanganinya manual.
+ *  C. Perlu inspeksi + TIDAK ada jadwal → **kunjungan hari itu dibuat otomatis**
+ *                             (AdHocVisitPlanner) lalu diantrekan. Inspeksi tidak
+ *                             boleh bergantung pada jadwal yang belum dibuat.
+ *  D. Kunjungan otomatis tidak mungkin (tim belum terpetakan / kuota harian
+ *                             habis / fitur dimatikan) → penanda `[PERLU INSPEKSI]`
+ *                             sebagai jejak audit agar supervisor menanganinya.
  *
  * ── Prinsip: laporan warga tidak boleh gagal karena triase ────────────────
  * Pemanggil WAJIB membungkus `handle()` dengan try/catch. Apa pun yang gagal
@@ -44,7 +47,25 @@ class ReportTriageHook
         $task = $this->resolver->resolve($report);
 
         if (! $task) {
-            $this->markPending($report);
+            // Tidak ada shift patroli yang cocok. Jangan langsung menyerah: buat
+            // kunjungan hari ini supaya petugas bisa berangkat tanpa menunggu
+            // supervisor menyusun jadwal.
+            $hasil = app(AdHocVisitPlanner::class)->queue($report, $this->actorId($report));
+
+            // `exists` = laporan sudah punya antrean inspeksi (mis. permintaan ganda
+            // atau sudah diantrekan supervisor). Itu bukan kegagalan: jangan tandai
+            // `[PERLU INSPEKSI]`, karena penanda itu akan menyesatkan.
+            if (in_array($hasil['status'], ['queued', 'exists'], true)) {
+                Log::info('DeltaJalan: laporan diantrekan ke kunjungan otomatis hari ini.', [
+                    'report_code' => $report->report_code,
+                    'visit_id' => $hasil['visit_id'],
+                    'status' => $hasil['status'],
+                ]);
+
+                return 'diantrekan';
+            }
+
+            $this->markPending($report, $hasil['reason']);
 
             return 'tertunda';
         }
@@ -70,7 +91,7 @@ class ReportTriageHook
      * Memakai marker teks di `system_notes` (bukan kolom baru) supaya tidak
      * perlu migrasi dan langsung terlihat di layar supervisor.
      */
-    private function markPending(Report $report): void
+    private function markPending(Report $report, ?string $alasan = null): void
     {
         // Jangan menumpuk penanda bila dipanggil lebih dari sekali.
         if (str_contains((string) $report->system_notes, self::NEEDS_INSPECTION_MARKER)) {
@@ -80,6 +101,10 @@ class ReportTriageHook
         $note = self::NEEDS_INSPECTION_MARKER
             .' Belum ada jadwal patroli untuk kecamatan '.$report->district
             .'. Perlu penjadwalan manual oleh supervisor.';
+
+        if ($alasan !== null && $alasan !== '') {
+            $note .= ' Alasan otomatis: '.$alasan.'.';
+        }
 
         $report->update([
             'system_notes' => $report->system_notes

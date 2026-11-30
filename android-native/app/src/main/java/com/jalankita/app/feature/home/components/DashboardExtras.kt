@@ -28,49 +28,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jalankita.app.core.network.PatrolScheduleDto
 import com.jalankita.app.ui.components.AppIcon
 import com.jalankita.app.ui.theme.BrandBlue
 import com.jalankita.app.ui.theme.TextDark
 import com.jalankita.app.ui.theme.TextMuted
 
 /**
- * Dua aksi cepat — port home.tsx:353-376.
- * Upload = bg primary putih; Laporan Saya = putih border #E2E8F0.
+ * Aksi cepat Beranda: "Laporan Saya". Tombol Upload dihapus karena laporan
+ * hanya dibuat warga — petugas mencatat temuan lewat inspeksi.
  */
 @Composable
 fun QuickActions(
-    onUpload: () -> Unit,
     onHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
-        // IntrinsicSize.Min: tinggi baris = kartu tertinggi; fillMaxHeight menyamakan sisanya.
-        modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.fillMaxWidth(),
     ) {
         val shape = RoundedCornerShape(8.dp)
-        val cardSize = Modifier.weight(1f).fillMaxHeight().heightIn(min = 76.dp)
         Row(
-            modifier = cardSize
-                .clip(shape)
-                .background(BrandBlue)
-                .clickable(onClick = onUpload)
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(AppIcon.UploadPhoto, contentDescription = null, tint = Color.White,
-                modifier = Modifier.size(28.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Upload Laporan", color = Color.White, fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Ambil foto & analisis", color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        Row(
-            modifier = cardSize
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 76.dp)
                 .clip(shape)
                 .background(Color.White)
                 .border(1.dp, Color(0xFFE2E8F0), shape)
@@ -86,47 +65,6 @@ fun QuickActions(
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("Lihat riwayat", color = TextMuted, fontSize = 12.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-/** Ringkasan jadwal patroli ringkas — port PatrolScheduleCard compact (home.tsx:263-267). */
-@Composable
-fun PatrolCompactCard(
-    schedules: List<PatrolScheduleDto>,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Color.White)
-            .border(1.dp, Color(0xFFE2E8F0), shape)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        schedules.take(2).forEach { s ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(AppIcon.CalendarMonth, contentDescription = null, tint = BrandBlue,
-                    modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = s.kecamatanList?.take(3)?.joinToString(", ") ?: "Semua kecamatan",
-                        color = TextDark, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = listOfNotNull(
-                            s.hari?.joinToString(", "),
-                            listOfNotNull(s.jamMulai, s.jamSelesai)
-                                .joinToString("–").takeIf { it.isNotBlank() },
-                        ).joinToString(" • "),
-                        color = TextMuted, fontSize = 12.sp,
-                    )
-                }
-                StatusBadge(raw = s.status ?: "aktif")
             }
         }
     }

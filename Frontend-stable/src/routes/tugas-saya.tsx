@@ -5,14 +5,12 @@ import { PageLayout } from "@/components/jk/PageLayout";
 import { getCurrentUser, getToken } from "@/lib/auth";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSurveyList } from "@/hooks/useSurveyQueries";
-import { usePatrolSchedules } from "@/hooks/usePatrolScheduleQueries";
-import { PatrolScheduleCard } from "@/components/jk/PatrolScheduleCard";
-import type { SurveyTask, PatrolSchedule } from "@/types/survey";
 import { API_BASE_URL } from "@/lib/aiStore";
 import { ReportCard } from "@/components/jk/ReportCard";
 import { ProgressUpdateModal } from "@/components/jk/ProgressUpdateModal";
 import { EstimasiModal } from "@/components/jk/EstimasiModal";
 import type { Laporan } from "@/types/laporan";
+import type { SurveyTask } from "@/types/survey";
 import type { ActionButton } from "@/components/jk/report-card/types";
 
 export const Route = createFileRoute("/tugas-saya")({
@@ -112,8 +110,6 @@ function TugasSayaPage() {
     teamId ? { team_id: teamId, tanggal_patroli: today } : undefined,
   );
 
-  const schedulesQuery = usePatrolSchedules(teamId ? { team_id: teamId } : undefined);
-  const schedules: PatrolSchedule[] = schedulesQuery.data?.data ?? [];
 
   // ── Perbaikan hooks ──
 
@@ -273,7 +269,6 @@ function TugasSayaPage() {
     } else {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["survey-list"] }),
-        queryClient.invalidateQueries({ queryKey: ["patrol-schedules"] }),
       ]);
     }
   }
@@ -313,7 +308,6 @@ function TugasSayaPage() {
         <div className="max-w-5xl mx-auto px-4">
           {tab === "patroli" ? (
             <>
-              <PatrolScheduleCard schedules={schedules} isFetching={schedulesQuery.isFetching} />
               <PatroliSection isFetching={isFetchingPatroli} tasks={tasks} />
             </>
           ) : (
@@ -392,11 +386,9 @@ function PatroliSection({ isFetching, tasks }: { isFetching: boolean; tasks: Sur
 
       <div className="flex flex-col gap-2">
         {tasks.map((task) => (
-          <Link
+          <div
             key={task.id}
-            to="/detail-patroli"
-            search={{ taskId: task.id }}
-            className="bg-white border border-[#D0DAE8] rounded-xl p-4 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 block"
+            className="bg-white border border-[#D0DAE8] rounded-xl p-4"
           >
             <div className="flex items-start justify-between mb-2">
               <div className="flex-1 min-w-0 mr-2">
@@ -440,7 +432,7 @@ function PatroliSection({ isFetching, tasks }: { isFetching: boolean; tasks: Sur
                 <span className="ml-auto">{task.reports_count} laporan</span>
               )}
             </div>
-          </Link>
+          </div>
         ))}
       </div>
     </>

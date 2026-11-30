@@ -65,34 +65,40 @@ class InspectionHistoryScopeTest extends TestCase
      * petugas — tetapi TIDAK dari riwayat, dan pekerjaan yang sedang berjalan
      * (`started`) tetap tampil.
      */
+    /**
+     * Kunjungan tanpa tanggal (sisa baris "ruas jalan") disembunyikan dari daftar
+     * tugas aktif — tetapi pekerjaan yang sedang berjalan (`started`) tetap tampil
+     * dan riwayat (`submitted`) tidak ikut disaring.
+     */
     public function test_tugas_tanpa_jadwal_disembunyikan_kecuali_yang_sedang_dikerjakan(): void
     {
         $src = $this->sumber();
 
         $this->assertStringContainsString("whereNotNull('tanggal_patroli')", $src,
-            'Penanda jadwal harus `tanggal_patroli` — `patrol_schedule_id` tidak pernah diisi generator.');
-        $this->assertStringContainsString('$punyaJadwal = fn ($task) =>', $src);
-        $this->assertStringContainsString("->orWhereHas('session.task', \$punyaJadwal)", $src);
+            'Penanda kunjungan sah adalah `tanggal_patroli`.');
+        $this->assertStringContainsString('$kunjunganSah = fn ($task) =>', $src);
+        $this->assertStringContainsString("->orWhereHas('session.task', \$kunjunganSah)", $src);
         $this->assertStringContainsString('$w->where(\'status\', \'started\')', $src,
-            'Assignment `started` tetap tampil walau tanpa jadwal.');
-        $this->assertStringContainsString("elseif (\$scope !== 'submitted')", $src,
+            'Assignment `started` tetap tampil walau kunjungannya tidak bertanggal.');
+        $this->assertStringContainsString("if (\$scope !== 'submitted')", $src,
             'Riwayat (submitted) tidak boleh ikut disaring.');
     }
 
-    public function test_scope_tanpa_jadwal_hanya_untuk_admin(): void
+    /**
+     * Penjadwalan patroli sudah dihapus: lingkup `tanpa-jadwal` tidak boleh
+     * muncul lagi sebagai pintu audit.
+     */
+    public function test_scope_tanpa_jadwal_sudah_dihapus(): void
     {
         $src = $this->sumber();
 
-        $this->assertStringContainsString("'tanpa-jadwal' => self::ACTIVE", $src);
-        $this->assertStringContainsString('if ($scope === \'tanpa-jadwal\')', $src);
-        $this->assertStringContainsString("->whereNull('tanggal_patroli')", $src);
-        $this->assertStringContainsString("'Forbidden'", $src);
-        $this->assertStringContainsString('if ($user->role !== \'admin\')', $src,
-            'Supervisor tidak boleh melihat daftar tugas tanpa jadwal.');
+        $this->assertStringNotContainsString("'tanpa-jadwal'", $src);
+        $this->assertStringNotContainsString("if (\$scope === 'tanpa-jadwal')", $src);
     }
 
     /**
-     * Antrean inspeksi tidak boleh lahir dari tugas tanpa jadwal pekerjaan.
+     * Kunjungan bertanggal tetap satu-satunya sumber daftar tugas; guard 422 untuk
+     * baris non-kunjungan dipertahankan.
      */
     public function test_antrean_menolak_tugas_tanpa_tanggal_patroli(): void
     {
@@ -112,16 +118,5 @@ class InspectionHistoryScopeTest extends TestCase
 
         $this->assertStringContainsString('closeSessionIfSettled', $src);
         $this->assertStringContainsString("->update(['status' => 'submitted', 'submitted_at' => now()", $src);
-    }
-
-    /**
-     * Generator jadwal WAJIB menyimpan relasi ke jadwalnya; tanpa itu tidak ada
-     * cara membedakan tugas patroli dari baris "ruas jalan" tanpa jadwal.
-     */
-    public function test_generator_jadwal_menyimpan_patrol_schedule_id(): void
-    {
-        $src = file_get_contents(app_path('Http/Controllers/PatrolScheduleController.php'));
-        $this->assertIsString($src);
-        $this->assertStringContainsString("'patrol_schedule_id' => \$schedule->id", $src);
     }
 }

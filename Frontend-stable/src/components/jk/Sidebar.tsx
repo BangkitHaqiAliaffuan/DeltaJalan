@@ -14,7 +14,6 @@ interface MenuItem {
 const PETUGAS_MENU: MenuItem[] = [
   { icon: "home", label: "Beranda", to: "/home" },
   { icon: "map", label: "Peta", to: "/map" },
-  { icon: "cloud_upload", label: "Upload & Analisis", to: "/upload" },
   { icon: "assignment", label: "Tugas Saya", to: "/tugas-saya" },
   { icon: "description", label: "Laporan Saya", to: "/my-reports" },
 ];
@@ -24,7 +23,6 @@ const SUPERVISOR_MENU: MenuItem[] = [
   { icon: "rate_review", label: "Review", to: "/supervisor/review" },
   { icon: "map", label: "Peta", to: "/map" },
   { icon: "bar_chart", label: "Statistik", to: "/stats" },
-  { icon: "calendar_month", label: "Jadwal Patroli", to: "/supervisor/patrol-schedule" },
 ];
 
 const WARGA_MENU: MenuItem[] = [

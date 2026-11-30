@@ -10,12 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AiResultRouteImport } from './routes/ai-result'
 import { Route as CompleteReportRouteImport } from './routes/complete-report'
 import { Route as DaftarRouteImport } from './routes/daftar'
-import { Route as DetailPatroliRouteImport } from './routes/detail-patroli'
 import { Route as DetailReportRouteImport } from './routes/detail-report'
-import { Route as DetailSurveiRouteImport } from './routes/detail-survei'
 import { Route as EditReportRouteImport } from './routes/edit-report'
 import { Route as HomeRouteImport } from './routes/home'
 import { Route as LacakRouteImport } from './routes/lacak'
@@ -31,8 +28,6 @@ import { Route as ReviewRouteImport } from './routes/review'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as SupervisorRouteImport } from './routes/supervisor'
 import { Route as TugasSayaRouteImport } from './routes/tugas-saya'
-import { Route as TugasSurveiRouteImport } from './routes/tugas-survei'
-import { Route as UploadRouteImport } from './routes/upload'
 import { Route as WargaRouteImport } from './routes/warga'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminActivityRouteImport } from './routes/admin/activity'
@@ -46,25 +41,17 @@ import { Route as AdminTeamsRouteImport } from './routes/admin/teams'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as LaporanReportCodeRouteImport } from './routes/laporan.$reportCode'
 import { Route as SupervisorIndexRouteImport } from './routes/supervisor/index'
-import { Route as SupervisorPatrolScheduleRouteImport } from './routes/supervisor/patrol-schedule'
 import { Route as SupervisorReviewRouteImport } from './routes/supervisor/review'
 import { Route as WargaIndexRouteImport } from './routes/warga/index'
 import { Route as WargaLaporRouteImport } from './routes/warga/lapor'
 import { Route as WargaLaporanRouteImport } from './routes/warga/laporan'
 import { Route as WargaPetaRouteImport } from './routes/warga/peta'
-import { Route as SupervisorPatrolScheduleIndexRouteImport } from './routes/supervisor/patrol-schedule/index'
-import { Route as SupervisorPatrolScheduleDetailRouteImport } from './routes/supervisor/patrol-schedule.detail'
 import { Route as WargaLaporanIndexRouteImport } from './routes/warga/laporan/index'
 import { Route as WargaLaporanIdRouteImport } from './routes/warga/laporan/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AiResultRoute = AiResultRouteImport.update({
-  id: '/ai-result',
-  path: '/ai-result',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CompleteReportRoute = CompleteReportRouteImport.update({
@@ -77,19 +64,9 @@ const DaftarRoute = DaftarRouteImport.update({
   path: '/daftar',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DetailPatroliRoute = DetailPatroliRouteImport.update({
-  id: '/detail-patroli',
-  path: '/detail-patroli',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DetailReportRoute = DetailReportRouteImport.update({
   id: '/detail-report',
   path: '/detail-report',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DetailSurveiRoute = DetailSurveiRouteImport.update({
-  id: '/detail-survei',
-  path: '/detail-survei',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EditReportRoute = EditReportRouteImport.update({
@@ -167,16 +144,6 @@ const TugasSayaRoute = TugasSayaRouteImport.update({
   path: '/tugas-saya',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TugasSurveiRoute = TugasSurveiRouteImport.update({
-  id: '/tugas-survei',
-  path: '/tugas-survei',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const UploadRoute = UploadRouteImport.update({
-  id: '/upload',
-  path: '/upload',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const WargaRoute = WargaRouteImport.update({
   id: '/warga',
   path: '/warga',
@@ -242,12 +209,6 @@ const SupervisorIndexRoute = SupervisorIndexRouteImport.update({
   path: '/',
   getParentRoute: () => SupervisorRoute,
 } as any)
-const SupervisorPatrolScheduleRoute =
-  SupervisorPatrolScheduleRouteImport.update({
-    id: '/patrol-schedule',
-    path: '/patrol-schedule',
-    getParentRoute: () => SupervisorRoute,
-  } as any)
 const SupervisorReviewRoute = SupervisorReviewRouteImport.update({
   id: '/review',
   path: '/review',
@@ -273,18 +234,6 @@ const WargaPetaRoute = WargaPetaRouteImport.update({
   path: '/peta',
   getParentRoute: () => WargaRoute,
 } as any)
-const SupervisorPatrolScheduleIndexRoute =
-  SupervisorPatrolScheduleIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => SupervisorPatrolScheduleRoute,
-  } as any)
-const SupervisorPatrolScheduleDetailRoute =
-  SupervisorPatrolScheduleDetailRouteImport.update({
-    id: '/detail',
-    path: '/detail',
-    getParentRoute: () => SupervisorPatrolScheduleRoute,
-  } as any)
 const WargaLaporanIndexRoute = WargaLaporanIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -298,12 +247,9 @@ const WargaLaporanIdRoute = WargaLaporanIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/ai-result': typeof AiResultRoute
   '/complete-report': typeof CompleteReportRoute
   '/daftar': typeof DaftarRoute
-  '/detail-patroli': typeof DetailPatroliRoute
   '/detail-report': typeof DetailReportRoute
-  '/detail-survei': typeof DetailSurveiRoute
   '/edit-report': typeof EditReportRoute
   '/home': typeof HomeRoute
   '/lacak': typeof LacakRoute
@@ -319,8 +265,6 @@ export interface FileRoutesByFullPath {
   '/stats': typeof StatsRoute
   '/supervisor': typeof SupervisorRouteWithChildren
   '/tugas-saya': typeof TugasSayaRoute
-  '/tugas-survei': typeof TugasSurveiRoute
-  '/upload': typeof UploadRoute
   '/warga': typeof WargaRouteWithChildren
   '/admin/activity': typeof AdminActivityRoute
   '/admin/config': typeof AdminConfigRoute
@@ -332,7 +276,6 @@ export interface FileRoutesByFullPath {
   '/admin/teams': typeof AdminTeamsRoute
   '/admin/users': typeof AdminUsersRoute
   '/laporan/$reportCode': typeof LaporanReportCodeRoute
-  '/supervisor/patrol-schedule': typeof SupervisorPatrolScheduleRouteWithChildren
   '/supervisor/review': typeof SupervisorReviewRoute
   '/warga/lapor': typeof WargaLaporRoute
   '/warga/laporan': typeof WargaLaporanRouteWithChildren
@@ -340,19 +283,14 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/supervisor/': typeof SupervisorIndexRoute
   '/warga/': typeof WargaIndexRoute
-  '/supervisor/patrol-schedule/detail': typeof SupervisorPatrolScheduleDetailRoute
   '/warga/laporan/$id': typeof WargaLaporanIdRoute
-  '/supervisor/patrol-schedule/': typeof SupervisorPatrolScheduleIndexRoute
   '/warga/laporan/': typeof WargaLaporanIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/ai-result': typeof AiResultRoute
   '/complete-report': typeof CompleteReportRoute
   '/daftar': typeof DaftarRoute
-  '/detail-patroli': typeof DetailPatroliRoute
   '/detail-report': typeof DetailReportRoute
-  '/detail-survei': typeof DetailSurveiRoute
   '/edit-report': typeof EditReportRoute
   '/home': typeof HomeRoute
   '/lacak': typeof LacakRoute
@@ -367,8 +305,6 @@ export interface FileRoutesByTo {
   '/review': typeof ReviewRoute
   '/stats': typeof StatsRoute
   '/tugas-saya': typeof TugasSayaRoute
-  '/tugas-survei': typeof TugasSurveiRoute
-  '/upload': typeof UploadRoute
   '/admin/activity': typeof AdminActivityRoute
   '/admin/config': typeof AdminConfigRoute
   '/admin/dashboard': typeof AdminDashboardRoute
@@ -385,20 +321,15 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/supervisor': typeof SupervisorIndexRoute
   '/warga': typeof WargaIndexRoute
-  '/supervisor/patrol-schedule/detail': typeof SupervisorPatrolScheduleDetailRoute
   '/warga/laporan/$id': typeof WargaLaporanIdRoute
-  '/supervisor/patrol-schedule': typeof SupervisorPatrolScheduleIndexRoute
   '/warga/laporan': typeof WargaLaporanIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/ai-result': typeof AiResultRoute
   '/complete-report': typeof CompleteReportRoute
   '/daftar': typeof DaftarRoute
-  '/detail-patroli': typeof DetailPatroliRoute
   '/detail-report': typeof DetailReportRoute
-  '/detail-survei': typeof DetailSurveiRoute
   '/edit-report': typeof EditReportRoute
   '/home': typeof HomeRoute
   '/lacak': typeof LacakRoute
@@ -414,8 +345,6 @@ export interface FileRoutesById {
   '/stats': typeof StatsRoute
   '/supervisor': typeof SupervisorRouteWithChildren
   '/tugas-saya': typeof TugasSayaRoute
-  '/tugas-survei': typeof TugasSurveiRoute
-  '/upload': typeof UploadRoute
   '/warga': typeof WargaRouteWithChildren
   '/admin/activity': typeof AdminActivityRoute
   '/admin/config': typeof AdminConfigRoute
@@ -427,7 +356,6 @@ export interface FileRoutesById {
   '/admin/teams': typeof AdminTeamsRoute
   '/admin/users': typeof AdminUsersRoute
   '/laporan/$reportCode': typeof LaporanReportCodeRoute
-  '/supervisor/patrol-schedule': typeof SupervisorPatrolScheduleRouteWithChildren
   '/supervisor/review': typeof SupervisorReviewRoute
   '/warga/lapor': typeof WargaLaporRoute
   '/warga/laporan': typeof WargaLaporanRouteWithChildren
@@ -435,21 +363,16 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/supervisor/': typeof SupervisorIndexRoute
   '/warga/': typeof WargaIndexRoute
-  '/supervisor/patrol-schedule/detail': typeof SupervisorPatrolScheduleDetailRoute
   '/warga/laporan/$id': typeof WargaLaporanIdRoute
-  '/supervisor/patrol-schedule/': typeof SupervisorPatrolScheduleIndexRoute
   '/warga/laporan/': typeof WargaLaporanIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/ai-result'
     | '/complete-report'
     | '/daftar'
-    | '/detail-patroli'
     | '/detail-report'
-    | '/detail-survei'
     | '/edit-report'
     | '/home'
     | '/lacak'
@@ -465,8 +388,6 @@ export interface FileRouteTypes {
     | '/stats'
     | '/supervisor'
     | '/tugas-saya'
-    | '/tugas-survei'
-    | '/upload'
     | '/warga'
     | '/admin/activity'
     | '/admin/config'
@@ -478,7 +399,6 @@ export interface FileRouteTypes {
     | '/admin/teams'
     | '/admin/users'
     | '/laporan/$reportCode'
-    | '/supervisor/patrol-schedule'
     | '/supervisor/review'
     | '/warga/lapor'
     | '/warga/laporan'
@@ -486,19 +406,14 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/supervisor/'
     | '/warga/'
-    | '/supervisor/patrol-schedule/detail'
     | '/warga/laporan/$id'
-    | '/supervisor/patrol-schedule/'
     | '/warga/laporan/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/ai-result'
     | '/complete-report'
     | '/daftar'
-    | '/detail-patroli'
     | '/detail-report'
-    | '/detail-survei'
     | '/edit-report'
     | '/home'
     | '/lacak'
@@ -513,8 +428,6 @@ export interface FileRouteTypes {
     | '/review'
     | '/stats'
     | '/tugas-saya'
-    | '/tugas-survei'
-    | '/upload'
     | '/admin/activity'
     | '/admin/config'
     | '/admin/dashboard'
@@ -531,19 +444,14 @@ export interface FileRouteTypes {
     | '/admin'
     | '/supervisor'
     | '/warga'
-    | '/supervisor/patrol-schedule/detail'
     | '/warga/laporan/$id'
-    | '/supervisor/patrol-schedule'
     | '/warga/laporan'
   id:
     | '__root__'
     | '/'
-    | '/ai-result'
     | '/complete-report'
     | '/daftar'
-    | '/detail-patroli'
     | '/detail-report'
-    | '/detail-survei'
     | '/edit-report'
     | '/home'
     | '/lacak'
@@ -559,8 +467,6 @@ export interface FileRouteTypes {
     | '/stats'
     | '/supervisor'
     | '/tugas-saya'
-    | '/tugas-survei'
-    | '/upload'
     | '/warga'
     | '/admin/activity'
     | '/admin/config'
@@ -572,7 +478,6 @@ export interface FileRouteTypes {
     | '/admin/teams'
     | '/admin/users'
     | '/laporan/$reportCode'
-    | '/supervisor/patrol-schedule'
     | '/supervisor/review'
     | '/warga/lapor'
     | '/warga/laporan'
@@ -580,20 +485,15 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/supervisor/'
     | '/warga/'
-    | '/supervisor/patrol-schedule/detail'
     | '/warga/laporan/$id'
-    | '/supervisor/patrol-schedule/'
     | '/warga/laporan/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AiResultRoute: typeof AiResultRoute
   CompleteReportRoute: typeof CompleteReportRoute
   DaftarRoute: typeof DaftarRoute
-  DetailPatroliRoute: typeof DetailPatroliRoute
   DetailReportRoute: typeof DetailReportRoute
-  DetailSurveiRoute: typeof DetailSurveiRoute
   EditReportRoute: typeof EditReportRoute
   HomeRoute: typeof HomeRoute
   LacakRoute: typeof LacakRoute
@@ -609,8 +509,6 @@ export interface RootRouteChildren {
   StatsRoute: typeof StatsRoute
   SupervisorRoute: typeof SupervisorRouteWithChildren
   TugasSayaRoute: typeof TugasSayaRoute
-  TugasSurveiRoute: typeof TugasSurveiRoute
-  UploadRoute: typeof UploadRoute
   WargaRoute: typeof WargaRouteWithChildren
   AdminActivityRoute: typeof AdminActivityRoute
   AdminConfigRoute: typeof AdminConfigRoute
@@ -634,13 +532,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ai-result': {
-      id: '/ai-result'
-      path: '/ai-result'
-      fullPath: '/ai-result'
-      preLoaderRoute: typeof AiResultRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/complete-report': {
       id: '/complete-report'
       path: '/complete-report'
@@ -655,25 +546,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DaftarRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/detail-patroli': {
-      id: '/detail-patroli'
-      path: '/detail-patroli'
-      fullPath: '/detail-patroli'
-      preLoaderRoute: typeof DetailPatroliRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/detail-report': {
       id: '/detail-report'
       path: '/detail-report'
       fullPath: '/detail-report'
       preLoaderRoute: typeof DetailReportRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/detail-survei': {
-      id: '/detail-survei'
-      path: '/detail-survei'
-      fullPath: '/detail-survei'
-      preLoaderRoute: typeof DetailSurveiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/edit-report': {
@@ -781,20 +658,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TugasSayaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tugas-survei': {
-      id: '/tugas-survei'
-      path: '/tugas-survei'
-      fullPath: '/tugas-survei'
-      preLoaderRoute: typeof TugasSurveiRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/upload': {
-      id: '/upload'
-      path: '/upload'
-      fullPath: '/upload'
-      preLoaderRoute: typeof UploadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/warga': {
       id: '/warga'
       path: '/warga'
@@ -886,13 +749,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SupervisorIndexRouteImport
       parentRoute: typeof SupervisorRoute
     }
-    '/supervisor/patrol-schedule': {
-      id: '/supervisor/patrol-schedule'
-      path: '/patrol-schedule'
-      fullPath: '/supervisor/patrol-schedule'
-      preLoaderRoute: typeof SupervisorPatrolScheduleRouteImport
-      parentRoute: typeof SupervisorRoute
-    }
     '/supervisor/review': {
       id: '/supervisor/review'
       path: '/review'
@@ -928,20 +784,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WargaPetaRouteImport
       parentRoute: typeof WargaRoute
     }
-    '/supervisor/patrol-schedule/': {
-      id: '/supervisor/patrol-schedule/'
-      path: '/'
-      fullPath: '/supervisor/patrol-schedule/'
-      preLoaderRoute: typeof SupervisorPatrolScheduleIndexRouteImport
-      parentRoute: typeof SupervisorPatrolScheduleRoute
-    }
-    '/supervisor/patrol-schedule/detail': {
-      id: '/supervisor/patrol-schedule/detail'
-      path: '/detail'
-      fullPath: '/supervisor/patrol-schedule/detail'
-      preLoaderRoute: typeof SupervisorPatrolScheduleDetailRouteImport
-      parentRoute: typeof SupervisorPatrolScheduleRoute
-    }
     '/warga/laporan/': {
       id: '/warga/laporan/'
       path: '/'
@@ -959,30 +801,12 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface SupervisorPatrolScheduleRouteChildren {
-  SupervisorPatrolScheduleDetailRoute: typeof SupervisorPatrolScheduleDetailRoute
-  SupervisorPatrolScheduleIndexRoute: typeof SupervisorPatrolScheduleIndexRoute
-}
-
-const SupervisorPatrolScheduleRouteChildren: SupervisorPatrolScheduleRouteChildren =
-  {
-    SupervisorPatrolScheduleDetailRoute: SupervisorPatrolScheduleDetailRoute,
-    SupervisorPatrolScheduleIndexRoute: SupervisorPatrolScheduleIndexRoute,
-  }
-
-const SupervisorPatrolScheduleRouteWithChildren =
-  SupervisorPatrolScheduleRoute._addFileChildren(
-    SupervisorPatrolScheduleRouteChildren,
-  )
-
 interface SupervisorRouteChildren {
-  SupervisorPatrolScheduleRoute: typeof SupervisorPatrolScheduleRouteWithChildren
   SupervisorReviewRoute: typeof SupervisorReviewRoute
   SupervisorIndexRoute: typeof SupervisorIndexRoute
 }
 
 const SupervisorRouteChildren: SupervisorRouteChildren = {
-  SupervisorPatrolScheduleRoute: SupervisorPatrolScheduleRouteWithChildren,
   SupervisorReviewRoute: SupervisorReviewRoute,
   SupervisorIndexRoute: SupervisorIndexRoute,
 }
@@ -1023,12 +847,9 @@ const WargaRouteWithChildren = WargaRoute._addFileChildren(WargaRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AiResultRoute: AiResultRoute,
   CompleteReportRoute: CompleteReportRoute,
   DaftarRoute: DaftarRoute,
-  DetailPatroliRoute: DetailPatroliRoute,
   DetailReportRoute: DetailReportRoute,
-  DetailSurveiRoute: DetailSurveiRoute,
   EditReportRoute: EditReportRoute,
   HomeRoute: HomeRoute,
   LacakRoute: LacakRoute,
@@ -1044,8 +865,6 @@ const rootRouteChildren: RootRouteChildren = {
   StatsRoute: StatsRoute,
   SupervisorRoute: SupervisorRouteWithChildren,
   TugasSayaRoute: TugasSayaRoute,
-  TugasSurveiRoute: TugasSurveiRoute,
-  UploadRoute: UploadRoute,
   WargaRoute: WargaRouteWithChildren,
   AdminActivityRoute: AdminActivityRoute,
   AdminConfigRoute: AdminConfigRoute,

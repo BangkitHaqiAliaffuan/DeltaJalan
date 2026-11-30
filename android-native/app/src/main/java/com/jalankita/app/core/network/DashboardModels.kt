@@ -111,23 +111,6 @@ data class ReportListResponse(
     @Json(name = "last_page") val lastPage: Int = 1,
 )
 
-/** Satu jadwal patroli — kontrak: src/types/survey.ts ::PatrolSchedule. */
-@JsonClass(generateAdapter = true)
-data class PatrolScheduleDto(
-    val id: String,
-    @Json(name = "team_id") val teamId: String? = null,
-    val hari: List<String>? = null,
-    @Json(name = "kecamatan_list") val kecamatanList: List<String>? = null,
-    val frekuensi: String? = null,
-    @Json(name = "start_date") val startDate: String? = null,
-    @Json(name = "end_date") val endDate: String? = null,
-    @Json(name = "alasan_tugas") val alasanTugas: String? = null,
-    val status: String? = null,
-    @Json(name = "jam_mulai") val jamMulai: String? = null,
-    @Json(name = "jam_selesai") val jamSelesai: String? = null,
-    @Json(name = "tasks_count") val tasksCount: Int = 0,
-)
-
 // ── Eksekusi lapangan petugas ─────────────────────────────────────────────
 // Kontrak: ReportController::mulai, updateProgress, getProgress, complete,
 // mulaiEdit, batalEdit, update.

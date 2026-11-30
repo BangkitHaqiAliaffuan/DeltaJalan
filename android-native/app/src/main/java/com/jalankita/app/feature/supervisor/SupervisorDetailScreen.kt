@@ -93,6 +93,11 @@ fun SupervisorDetailScreen(
     vm: SupervisorViewModel,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Antrekan laporan ini untuk inspeksi **tanpa memilih jadwal**. Server yang
+     * membuat kunjungan hari itu (AdHocVisitPlanner). Null = tombol disembunyikan.
+     */
+    onQueueInspection: (() -> Unit)? = null,
 ) {
     var showApprove by remember { mutableStateOf(false) }
     var showTolak by remember { mutableStateOf(false) }
@@ -145,6 +150,7 @@ fun SupervisorDetailScreen(
                 onTolak = { showTolak = true },
                 onConfirmAi = { vm.confirmAi(vm.detail!!.id) { onBack() } },
                 onBack = onBack,
+                onQueueInspection = onQueueInspection,
             )
         }
     }
@@ -199,6 +205,7 @@ private fun SupervisorDetailBody(
     onTolak: () -> Unit,
     onConfirmAi: () -> Unit,
     onBack: () -> Unit,
+    onQueueInspection: (() -> Unit)? = null,
 ) {
     // Foto yang dibuka layar penuh. Daftar URL-nya disusun sekali agar urutan
     // geser sama dengan urutan kartu di layar.
@@ -323,12 +330,22 @@ private fun SupervisorDetailBody(
         // tindakan manual supervisor (menyusun jadwal patroli).
         if (d.systemNotes?.contains(PERLU_INSPEKSI_MARKER) == true) {
             item {
-                WarningBox(
-                    "Laporan ini perlu inspeksi lapangan, tetapi belum ada jadwal " +
-                        "patroli untuk kecamatan ini. Susun jadwal patroli agar petugas " +
-                        "dapat melakukan pengukuran.",
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    WarningBox(
+                        "Laporan ini perlu inspeksi lapangan, tetapi belum ada jadwal " +
+                            "patroli untuk kecamatan ini. Antrekan sekarang — sistem membuat " +
+                            "kunjungan hari ini secara otomatis.",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (onQueueInspection != null) {
+                        Spacer(Modifier.height(8.dp))
+                        BrandPrimaryButton(
+                            "Antrekan inspeksi sekarang",
+                            onClick = onQueueInspection,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
         }
 

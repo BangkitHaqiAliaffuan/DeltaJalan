@@ -80,17 +80,7 @@ class UxAlurTest {
     }
 
     @Test
-    fun `form lapor petugas dan warga minta konfirmasi sebelum membuang draf`() {
-        val petugas = readSource("feature/lapor/LaporScreen.kt")
-        assertTrue("Petugas: tombol kembali harus lewat requestBack().", petugas.contains("requestBack()"))
-        assertTrue("Petugas: harus memakai BackHandler.", petugas.contains("BackHandler("))
-        assertTrue("Petugas: konfirmasi draf harus memakai JkDialog.", petugas.contains("JkDialog("))
-        assertTrue(
-            "Petugas: draf dianggap ada bila foto sudah dipilih.",
-            Regex("""if \(vm\.photos\.isNotEmpty\(\)\)[\s\S]{0,120}showDiscardConfirm = true""")
-                .containsMatchIn(petugas),
-        )
-
+    fun `form lapor warga minta konfirmasi sebelum membuang draf`() {
         val warga = readSource("feature/warga/WargaLaporScreen.kt")
         assertTrue("Warga: tombol kembali harus lewat requestBack().", warga.contains("requestBack()"))
         assertTrue("Warga: harus memakai BackHandler.", warga.contains("BackHandler("))

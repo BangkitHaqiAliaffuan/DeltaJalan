@@ -47,21 +47,6 @@ class CameraLangsungTest {
     }
 
     @Test
-    fun `form lapor petugas memakai kamera sungguhan`() {
-        val layar = baca("feature/lapor/LaporScreen.kt")
-
-        assertTrue(layar.contains("rememberCameraCapture("))
-        assertTrue(
-            "tombol Kamera tidak boleh lagi memanggil pemilih galeri",
-            layar.contains("PickButton(\"Kamera\", AppIcon.Camera, Modifier.weight(1f)) { ambilKamera() }"),
-        )
-        assertFalse(
-            "galeri tetap untuk tombol Galeri saja",
-            layar.contains("PickButton(\"Kamera\", AppIcon.Camera, Modifier.weight(1f)) { pickFromGallery() }"),
-        )
-    }
-
-    @Test
     fun `tambah foto berikutnya juga menawarkan kamera`() {
         val layar = baca("feature/warga/WargaLaporScreen.kt")
 

@@ -50,14 +50,13 @@ import com.jalankita.app.ui.components.AppIcon
 import com.jalankita.app.ui.theme.BrandBlue
 import com.jalankita.app.ui.theme.TextMuted
 
-/** Layar supervisor — 5 tab (Beranda/Review/Peta/Jadwal/Statistik) + state DETAIL, PATROL_DETAIL, & PATROL_SESSION. */
-enum class SupervisorScreen { BERANDA, REVIEW, PETA, PROFIL, DETAIL, PATROL, PATROL_DETAIL, PATROL_SESSION, NOTIFIKASI, STATISTIK }
+/** Layar supervisor — 4 tab (Beranda/Review/Peta/Statistik) + state DETAIL & NOTIFIKASI. */
+enum class SupervisorScreen { BERANDA, REVIEW, PETA, PROFIL, DETAIL, NOTIFIKASI, STATISTIK }
 
 enum class SupervisorTab(val label: String, val icon: ImageVector, val screen: SupervisorScreen) {
     BERANDA("Beranda", AppIcon.Home, SupervisorScreen.BERANDA),
     REVIEW("Review", AppIcon.PendingActions, SupervisorScreen.REVIEW),
     PETA("Peta", AppIcon.Map, SupervisorScreen.PETA),
-    PATROL("Jadwal", AppIcon.CalendarMonth, SupervisorScreen.PATROL),
     STATISTIK("Statistik", AppIcon.BarChart, SupervisorScreen.STATISTIK),
 }
 
@@ -77,11 +76,8 @@ fun SupervisorScaffold(
     val vm: SupervisorViewModel = viewModel()
     val inspectionReviewVm: InspectionReviewViewModel = viewModel()
     val inspectionQueueVm: InspectionQueueViewModel = viewModel()
-    val patrolVm: PatrolViewModel = viewModel()
     val dashboardVm: DashboardViewModel = viewModel()
     var detailId by remember { mutableStateOf<String?>(null) }
-    var patrolId by remember { mutableStateOf<String?>(null) }
-    var patrolSessionId by remember { mutableStateOf<String?>(null) }
     // Task yang sedang dibuka dialog antrean inspeksinya (null = dialog tertutup).
     var queueTaskId by remember { mutableStateOf<String?>(null) }
     var returnTab by remember { mutableStateOf(SupervisorScreen.BERANDA) }
@@ -115,14 +111,8 @@ fun SupervisorScaffold(
         }
     }
 
-    fun openPatrolDetail(id: String) {
-        patrolId = id
-        onNavigate(SupervisorScreen.PATROL_DETAIL)
-    }
-
     fun goTab(tab: SupervisorTab) {
         detailId = null
-        patrolId = null
         onNavigate(tab.screen)
     }
 
@@ -173,22 +163,7 @@ fun SupervisorScaffold(
     LaunchedEffect(Unit) {
         notifVm.loadUnread()
     }
-    // Snackbar khusus alur patroli (ViewModel terpisah).
-    LaunchedEffect(patrolVm.errorMessage) {
-        patrolVm.errorMessage?.let {
-            snackbar.showSnackbar(it)
-            patrolVm.consumeError()
-        }
-    }
-    LaunchedEffect(patrolVm.message) {
-        patrolVm.message?.let {
-            snackbar.showSnackbar(it)
-            patrolVm.consumeMessage()
-        }
-    }
-    LaunchedEffect(patrolVm.sessionExpired) {
-        if (patrolVm.sessionExpired) authVm.refreshSession()
-    }
+    // Snackbar khusus jadwal dihapus (penjadwalan patroli sudah tidak ada).
 
     // Auto-refresh antrean hanya saat tab Review aktif; hentikan saat pindah.
     LaunchedEffect(screen) {
@@ -198,7 +173,7 @@ fun SupervisorScaffold(
     androidx.activity.compose.BackHandler(
         enabled = screen == SupervisorScreen.PETA ||
             screen == SupervisorScreen.REVIEW ||
-            screen == SupervisorScreen.PATROL ||
+
             screen == SupervisorScreen.STATISTIK ||
             screen == SupervisorScreen.PROFIL,
     ) {
@@ -207,10 +182,6 @@ fun SupervisorScaffold(
     androidx.activity.compose.BackHandler(enabled = screen == SupervisorScreen.DETAIL) {
         detailId = null
         onNavigate(returnTab)
-    }
-    androidx.activity.compose.BackHandler(enabled = screen == SupervisorScreen.PATROL_DETAIL) {
-        patrolId = null
-        onNavigate(SupervisorScreen.PATROL)
     }
     androidx.activity.compose.BackHandler(enabled = screen == SupervisorScreen.NOTIFIKASI) {
         onNavigate(notifReturn)
@@ -229,6 +200,22 @@ fun SupervisorScaffold(
                         detailId = null
                         onNavigate(returnTab)
                     },
+                    // Antrekan tanpa jadwal: server membuat kunjungan hari ini.
+                    // Pesan sukses/gagal tampil lewat LaunchedEffect
+                    // inspectionQueueVm.message/error di atas.
+                    onQueueInspection = {
+                        val id = detailId
+                        if (id != null) {
+                            inspectionQueueVm.queue(
+                                taskId = null,
+                                reportIds = listOf(id),
+                                // Muat ulang detail setelah berhasil: status laporan
+                                // berubah menjadi `Ditugaskan`, sehingga kotak
+                                // `[PERLU INSPEKSI]` + tombolnya harus ikut hilang.
+                                onQueued = { vm.loadDetail(id) },
+                            )
+                        }
+                    },
                 )
                 SnackbarHost(
                     hostState = snackbar,
@@ -237,50 +224,6 @@ fun SupervisorScaffold(
                         .padding(16.dp),
                 )
             }
-        }
-        SupervisorScreen.PATROL_DETAIL -> Box(Modifier.fillMaxSize()) {
-            PatrolDetailScreen(
-                scheduleId = patrolId.orEmpty(),
-                vm = patrolVm,
-                onBack = {
-                    patrolId = null
-                    onNavigate(SupervisorScreen.PATROL)
-                },
-                onOpenTask = { taskId ->
-                    patrolSessionId = taskId
-                    onNavigate(SupervisorScreen.PATROL_SESSION)
-                },
-                // Layar ini tidak lagi menjadi jalan buntu: supervisor bisa masuk
-                // sesi patroli & mengantrekan laporan inspeksi langsung dari sini.
-                onOpenSession = { taskId ->
-                    patrolSessionId = taskId
-                    onNavigate(SupervisorScreen.PATROL_SESSION)
-                },
-                onQueueInspection = { taskId -> queueTaskId = taskId },
-            )
-            SnackbarHost(
-                hostState = snackbar,
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(16.dp),
-            )
-        }
-        SupervisorScreen.PATROL_SESSION -> Box(Modifier.fillMaxSize()) {
-            PatrolSessionScreen(
-                taskId = patrolSessionId.orEmpty(),
-                user = user,
-                vm = dashboardVm,
-                onBack = { onNavigate(SupervisorScreen.PATROL_DETAIL) },
-                onTambahLaporan = { _, _, _ -> },
-                onOpenReport = { reportId -> openDetail(reportId) },
-                onQueueInspection = { queueTaskId = patrolSessionId },
-            )
-            SnackbarHost(
-                hostState = snackbar,
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(16.dp),
-            )
         }
         // NOTIFIKASI di luar Scaffold tab → SnackbarHost sendiri.
         SupervisorScreen.NOTIFIKASI -> Box(Modifier.fillMaxSize()) {
@@ -314,7 +257,6 @@ fun SupervisorScaffold(
                         selected = when (screen) {
                             SupervisorScreen.REVIEW -> SupervisorTab.REVIEW
                             SupervisorScreen.PETA -> SupervisorTab.PETA
-                            SupervisorScreen.PATROL -> SupervisorTab.PATROL
                             SupervisorScreen.STATISTIK -> SupervisorTab.STATISTIK
                             else -> SupervisorTab.BERANDA
                         },
@@ -328,7 +270,6 @@ fun SupervisorScaffold(
                         vm = vm,
                         onOpenReview = { goTab(SupervisorTab.REVIEW) },
                         onOpenDetail = ::openDetail,
-                        onOpenPatrol = { onNavigate(SupervisorScreen.PATROL) },
                         modifier = Modifier.padding(inner),
                     )
                     SupervisorScreen.REVIEW -> Column(Modifier.padding(inner).fillMaxSize()) {
@@ -381,12 +322,6 @@ fun SupervisorScaffold(
                     // Tab Statistik — replikasi routes/stats.tsx.
                     SupervisorScreen.STATISTIK -> SupervisorStatsScreen(
                         vm = vm,
-                        modifier = Modifier.padding(inner),
-                    )
-                    // Tab Jadwal Patroli — dengan top-bar + bottom-nav (konsisten tab lain).
-                    SupervisorScreen.PATROL -> PatrolListScreen(
-                        vm = patrolVm,
-                        onOpenDetail = ::openPatrolDetail,
                         modifier = Modifier.padding(inner),
                     )
                     SupervisorScreen.PROFIL -> ProfilScreen(

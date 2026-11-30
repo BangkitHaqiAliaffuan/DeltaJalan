@@ -15,7 +15,6 @@ import com.jalankita.app.core.data.ReportRepository
 import com.jalankita.app.core.data.ReportResult
 import com.jalankita.app.core.data.SurveyRepository
 import com.jalankita.app.core.data.UnauthorizedException
-import com.jalankita.app.core.network.PatrolScheduleDto
 import com.jalankita.app.core.network.InspectionAssignmentDto
 import com.jalankita.app.core.network.ProgressItemDto
 import com.jalankita.app.core.network.ReportItemDto
@@ -53,8 +52,6 @@ class DashboardViewModel @Inject constructor(
     var recent by mutableStateOf<List<ReportItemDto>>(emptyList())
         private set
     var teamTasks by mutableStateOf<List<ReportItemDto>>(emptyList())
-        private set
-    var schedules by mutableStateOf<List<PatrolScheduleDto>>(emptyList())
         private set
 
     /**
@@ -131,7 +128,6 @@ class DashboardViewModel @Inject constructor(
                 val statsD = async { repo.stats() }
                 val recentD = async { repo.myReports(limit = 10) }
                 val tasksD = async { repo.teamTasks(limit = 3) }
-                val patrolD = async { repo.patrolSchedules(user.teamId) }
                 // Tugas ukur dimuat paralel: kegagalannya TIDAK boleh
                 // menggagalkan kartu lain, jadi hasilnya ditangani terpisah.
                 val inspectionsD = async { inspectionRepo.getTasks() }
@@ -153,10 +149,6 @@ class DashboardViewModel @Inject constructor(
                 }
                 when (val r = tasksD.await()) {
                     is DashboardResult.Success -> teamTasks = r.data
-                    is DashboardResult.Error -> failed = r.message
-                }
-                when (val r = patrolD.await()) {
-                    is DashboardResult.Success -> schedules = r.data
                     is DashboardResult.Error -> failed = r.message
                 }
                 when (val r = inspectionsD.await()) {

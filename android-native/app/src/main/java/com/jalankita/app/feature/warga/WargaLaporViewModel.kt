@@ -29,7 +29,7 @@ import com.jalankita.app.core.util.GeocodeStage
 import com.jalankita.app.core.util.ImageCompressor
 import com.jalankita.app.core.util.ReverseGeocoder
 import java.util.UUID
-import com.jalankita.app.feature.lapor.FraudAlert
+import com.jalankita.app.ui.components.FraudAlert
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

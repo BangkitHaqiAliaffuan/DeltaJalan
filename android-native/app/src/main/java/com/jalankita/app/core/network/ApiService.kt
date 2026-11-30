@@ -119,68 +119,6 @@ interface ApiService {
         @Body body: WorkerLocationRequest,
     ): ApiEnvelope<StatusPayload?>
 
-    // ── Fase 2: Alur Lapor ────────────────────────────────────────────────
-
-    /** POST /api/analyze — multipart `file` (+ latitude/longitude opsional). */
-    @Multipart
-    @POST("analyze")
-    suspend fun analyze(
-        @Part file: MultipartBody.Part,
-        @Part("latitude") latitude: RequestBody? = null,
-        @Part("longitude") longitude: RequestBody? = null,
-    ): AnalyzeResponse
-
-    /** POST /api/analyze-batch — analisis banyak foto (maks 20 server; klien batasi 10). */
-    @Multipart
-    @POST("analyze-batch")
-    suspend fun analyzeBatch(
-        @Part files: List<MultipartBody.Part>,
-        @Part("latitude") latitude: RequestBody,
-        @Part("longitude") longitude: RequestBody,
-    ): AnalyzeBatchResponse
-
-    /**
-     * POST /api/reports/batch — simpan laporan multi-foto (satu laporan utama + sub per foto).
-     * Analisis diambil server-side via `batch_id`; `kerusakan_panjang[]`/`lebar[]` per foto.
-     * `files` dikirim sebagai fallback (bila server tak menemukan photo_paths).
-     */
-    @Multipart
-    @POST("reports/batch")
-    suspend fun storeBatch(
-        @Part("batch_id") batchId: RequestBody,
-        @Part("road_name") roadName: RequestBody,
-        @Part("district") district: RequestBody,
-        @Part("latitude") latitude: RequestBody,
-        @Part("longitude") longitude: RequestBody,
-        @Part("koordinat_sumber") koordinatSumber: RequestBody,
-        @Part("kerusakan_panjang[]") kerusakanPanjang: List<RequestBody>,
-        @Part("kerusakan_lebar[]") kerusakanLebar: List<RequestBody>,
-        @Part("catatan") catatan: RequestBody? = null,
-        @Part("survey_task_id") surveyTaskId: RequestBody? = null,
-        @Part files: List<MultipartBody.Part>? = null,
-    ): StoreBatchResponse
-
-    /** POST /api/reports — multipart laporan tunggal (butuh auth). */
-    @Multipart
-    @POST("reports")
-    suspend fun createReport(
-        @Part("reporter_name") reporterName: RequestBody,
-        @Part("road_name") roadName: RequestBody,
-        @Part("district") district: RequestBody,
-        @Part("latitude") latitude: RequestBody,
-        @Part("longitude") longitude: RequestBody,
-        @Part("kerusakan_panjang") kerusakanPanjang: RequestBody,
-        @Part("kerusakan_lebar") kerusakanLebar: RequestBody,
-        @Part("catatan") catatan: RequestBody? = null,
-        @Part("total_detections") totalDetections: RequestBody? = null,
-        @Part("overall_severity") overallSeverity: RequestBody? = null,
-        @Part("ai_raw_output") aiRawOutput: RequestBody? = null,
-        @Part("image_result") imageResult: RequestBody? = null,
-        /** Opsional: ikat laporan ke sesi patroli (SurveyTaskController). null = laporan biasa. */
-        @Part("survey_task_id") surveyTaskId: RequestBody? = null,
-        @Part image: MultipartBody.Part,
-    ): CreateReportResponse
-
     /**
      * POST /api/v1/reports/extract-exif-gps — fallback ekstrak GPS di server.
      * Dipakai WargaLaporViewModel saat ExifValidator lokal NO_GPS (byte asli
@@ -377,69 +315,6 @@ interface ApiService {
     @GET("survei/{id}")
     suspend fun surveyTaskDetail(@Path("id") id: String): SurveyDetailResponse
 
-    /** GET /api/patrol-schedules — jadwal patroli (filter ?team_id=). */
-    @GET("patrol-schedules")
-    suspend fun patrolSchedules(
-        @Query("team_id") teamId: String? = null,
-        @Query("status") status: String? = null,
-    ): ApiEnvelope<List<PatrolScheduleDto>>
-
-    // ── Patroli supervisor (role:supervisor/admin) — jadwal cek rutin ──────
-    // Kontrak: PatrolScheduleController. Semua gate supervisor/admin di server.
-
-    /** GET /api/patrol-schedules — paginator (supervisor: semua, tanpa scope tim). */
-    @GET("patrol-schedules")
-    suspend fun patrolScheduleList(
-        @Query("team_id") teamId: String? = null,
-        @Query("status") status: String? = null,
-        @Query("per_page") perPage: Int = 50,
-    ): PatrolListResponse
-
-    /**
-     * GET /api/patrol-schedules/preview — estimasi jumlah shift.
-     * PENTING: endpoint ini GET (routes/api.php:361) walau memvalidasi body →
-     * parameter WAJIB dikirim sebagai query, bukan @Body (GET tak boleh body).
-     */
-    @GET("patrol-schedules/preview")
-    suspend fun patrolPreview(
-        @Query("start_date") startDate: String,
-        @Query("end_date") endDate: String? = null,
-        @Query("frekuensi") frekuensi: String,
-        @Query("hari") hari: List<String>,
-        @Query("kecamatan_list") kecamatanList: List<String>,
-    ): PatrolPreviewResponse
-
-    /** POST /api/patrol-schedules — buat jadwal (server auto-generate task). 409 bila tim sudah aktif. */
-    @POST("patrol-schedules")
-    suspend fun createPatrolSchedule(@Body body: PatrolScheduleRequest): PatrolMutationResponse
-
-    /** GET /api/patrol-schedules/{id} — detail + team.surveyTasks (withCount reports). */
-    @GET("patrol-schedules/{id}")
-    suspend fun patrolScheduleDetail(@Path("id") id: String): PatrolDetailResponse
-
-    /** PUT /api/patrol-schedules/{id} — perbarui (regenerate task bila pola berubah). */
-    @PUT("patrol-schedules/{id}")
-    suspend fun updatePatrolSchedule(
-        @Path("id") id: String,
-        @Body body: PatrolScheduleRequest,
-    ): PatrolMutationResponse
-
-    /** DELETE /api/patrol-schedules/{id}. */
-    @HTTP(method = "DELETE", path = "patrol-schedules/{id}", hasBody = false)
-    suspend fun deletePatrolSchedule(@Path("id") id: String): PatrolMutationResponse
-
-    /** POST /api/patrol-schedules/{id}/generate — 422 bila jadwal nonaktif. */
-    @POST("patrol-schedules/{id}/generate")
-    suspend fun generatePatrolTasks(
-        @Path("id") id: String,
-        @Body body: PatrolGenerateRequest,
-    ): PatrolMutationResponse
-
-    /** POST /api/patrol-schedules/{id}/toggle — aktif ↔ nonaktif. */
-    @POST("patrol-schedules/{id}/toggle")
-    suspend fun togglePatrolSchedule(@Path("id") id: String): PatrolMutationResponse
-
-    // ── Warga (role:warga) ─────────────────────────────────────────────────
     // ATURAN KERAS: endpoint ini HANYA dipanggil sesi warga. Token warga
     // dilarang menyentuh endpoint petugas (stats/index tanpa filter role).
 

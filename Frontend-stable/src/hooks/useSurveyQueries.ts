@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/lib/aiStore";
 import { apiFetch } from "@/lib/api";
-import type { SurveyTask, SurveyStats, CreateSurveyPayload } from "@/types/survey";
+import type { SurveyTask } from "@/types/survey";
 import { getToken } from "@/lib/auth";
 
 async function authFetch<T>(url: string, options?: RequestInit): Promise<T> {
@@ -73,79 +73,3 @@ export function useSurveyList(params?: {
   });
 }
 
-export function useSurveyStats(params?: { team_id?: string }) {
-  const token = getToken();
-  const searchParams = new URLSearchParams();
-  if (params?.team_id) searchParams.set("team_id", params.team_id);
-  const qs = searchParams.toString();
-
-  return useQuery({
-    queryKey: ["survey-stats", qs],
-    queryFn: () => authFetch<SurveyStats>(`${API_BASE_URL}/survei/stats${qs ? `?${qs}` : ""}`),
-    enabled: !!token,
-    staleTime: 30_000,
-  });
-}
-
-export function useSurveyDetail(id: string | undefined) {
-  const token = getToken();
-  return useQuery({
-    queryKey: ["survey-detail", id],
-    queryFn: async () => {
-      const response = await authFetch<any>(`${API_BASE_URL}/survei/${id}`);
-      if (response && typeof response === "object" && "data" in response) {
-        return response.data as SurveyTask;
-      }
-      return response as SurveyTask;
-    },
-    enabled: !!token && !!id,
-    staleTime: 15_000,
-    refetchInterval: 30_000,
-  });
-}
-
-export function useCreateSurvey() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (payload: CreateSurveyPayload) => {
-      return authFetch(`${API_BASE_URL}/survei`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["survey-tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["survey-stats"] });
-    },
-  });
-}
-
-export function useCancelSurvey() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      return authFetch(`${API_BASE_URL}/survei/${id}/batalkan`, {
-        method: "POST",
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["survey-tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["survey-stats"] });
-    },
-  });
-}
-
-export function useDeleteSurvey() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      return authFetch(`${API_BASE_URL}/survei/${id}`, {
-        method: "DELETE",
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["survey-tasks"] });
-      queryClient.invalidateQueries({ queryKey: ["survey-stats"] });
-    },
-  });
-}

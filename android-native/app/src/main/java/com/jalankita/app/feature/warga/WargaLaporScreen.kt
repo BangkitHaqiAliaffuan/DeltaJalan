@@ -54,8 +54,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.jalankita.app.core.network.UserDto
 import com.jalankita.app.core.util.GeocodeStage
-import com.jalankita.app.feature.lapor.components.FraudModal
-import com.jalankita.app.feature.lapor.components.KecamatanDropdown
+import com.jalankita.app.ui.components.FraudModal
+import com.jalankita.app.ui.components.KecamatanDropdown
 import com.jalankita.app.ui.components.AppIcon
 import com.jalankita.app.ui.components.JkDialog
 import com.jalankita.app.ui.components.JkDialogTextButton

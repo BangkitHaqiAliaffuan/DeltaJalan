@@ -122,10 +122,5 @@ class StabilitasDaftarTest {
             sesi.contains("Waktu.tanggalSaja(it)"),
         )
 
-        val kalender = File(akar, "feature/home/components/PatrolTeamCalendar.kt").readText()
-        assertTrue(
-            "kalender tim harus menghitung tanggal WIB, bukan 10 karakter pertama UTC",
-            kalender.contains("Waktu.tanggalWib(raw)") && !kalender.contains("substringBefore(\"T\")"),
-        )
     }
 }

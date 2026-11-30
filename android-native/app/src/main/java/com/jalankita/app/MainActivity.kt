@@ -79,9 +79,6 @@ import com.jalankita.app.feature.warga.WargaScaffold
 import com.jalankita.app.feature.warga.WargaScreen
 import com.jalankita.app.feature.supervisor.SupervisorScaffold
 import com.jalankita.app.feature.supervisor.SupervisorScreen
-import com.jalankita.app.feature.lapor.AiResultScreen
-import com.jalankita.app.feature.lapor.LaporScreen
-import com.jalankita.app.feature.lapor.LaporViewModel
 import com.jalankita.app.core.notify.QueueNotifier
 import com.jalankita.app.feature.notif.NotifScreen
 import com.jalankita.app.feature.notif.NotifViewModel
@@ -166,9 +163,9 @@ class MainActivity : ComponentActivity() {
 /** Layar auth yang bisa ditampilkan (login atau daftar). */
 private enum class AuthScreen { LOGIN, REGISTER }
 
-/** Layar setelah login (dashboard + tab + alur lapor). */
+/** Layar setelah login (dashboard + tab + inspeksi). */
 private enum class MainScreen {
-    BERANDA, TUGAS, PETA, LAPORAN, RIWAYAT, RIWAYAT_DETAIL, PROFIL, DETAIL, INSPECTION_DETAIL, INSPECTION_RESULT, INSPECTION_DISCOVERED, LAPOR, AI_RESULT, PATROL_SESSION,
+    BERANDA, TUGAS, PETA, LAPORAN, RIWAYAT, RIWAYAT_DETAIL, PROFIL, DETAIL, INSPECTION_DETAIL, INSPECTION_RESULT, INSPECTION_DISCOVERED, PATROL_SESSION,
     NOTIFIKASI, QUEUE,
 }
 
@@ -234,7 +231,6 @@ private fun Root(vm: AuthViewModel = viewModel()) {
 
     var authScreen by remember { mutableStateOf(AuthScreen.LOGIN) }
     var mainScreen by remember { mutableStateOf(MainScreen.BERANDA) }
-    val laporVm: LaporViewModel = viewModel()
 
     when (val s = vm.session) {
         SessionState.Loading -> Box(
@@ -362,7 +358,6 @@ private fun Root(vm: AuthViewModel = viewModel()) {
                         MainScaffold(
                             user = s.user,
                             authVm = vm,
-                            laporVm = laporVm,
                             mainScreen = mainScreen,
                             onNavigate = { mainScreen = it },
                             deepLinkReportId = pendingReportId,
@@ -394,7 +389,6 @@ private fun Root(vm: AuthViewModel = viewModel()) {
 private fun MainScaffold(
     user: UserDto,
     authVm: AuthViewModel,
-    laporVm: LaporViewModel,
     mainScreen: MainScreen,
     onNavigate: (MainScreen) -> Unit,
     deepLinkReportId: String? = null,
@@ -473,11 +467,6 @@ private fun MainScaffold(
     // 401 dari endpoint dashboard → sesi mati → kembali ke login.
     LaunchedEffect(dashboardVm.sessionExpired) {
         if (dashboardVm.sessionExpired) authVm.refreshSession()
-    }
-    // 401 dari alur Lapor (analyze/submit) → sesi mati → kembali ke login.
-    // Tanpa ini, token dicabut saat lapor membuat petugas macet di layar Lapor.
-    LaunchedEffect(laporVm.sessionExpired) {
-        if (laporVm.sessionExpired) authVm.refreshSession()
     }
     LaunchedEffect(inspectionVm.sessionExpired) {
         if (inspectionVm.sessionExpired) authVm.refreshSession()
@@ -570,40 +559,6 @@ private fun MainScaffold(
     }
 
     when (mainScreen) {
-        MainScreen.LAPOR -> {
-            // Kembali ke sesi patroli bila lapor dari sesi (surveyId != null),
-            // ke Beranda bila lapor mandiri (FAB/dashboard membersihkan surveyId).
-            fun backFromLapor() {
-                if (surveyId != null) onNavigate(MainScreen.PATROL_SESSION)
-                else onNavigate(MainScreen.BERANDA)
-            }
-            androidx.activity.compose.BackHandler { backFromLapor() }
-            LaporScreen(
-                vm = laporVm,
-                teamId = user.teamId,
-                onAnalyzed = { onNavigate(MainScreen.AI_RESULT) },
-                onBack = { backFromLapor() },
-            )
-        }
-        MainScreen.AI_RESULT -> {
-            androidx.activity.compose.BackHandler { onNavigate(MainScreen.LAPOR) }
-            AiResultScreen(
-                vm = laporVm,
-                reporterName = user.name,
-                onDone = {
-                    // Bila lapor dari sesi patroli → kembali ke sesi & refresh (padanan
-                    // invalidateQueries web agar reports_count bertambah).
-                    val sid = surveyId
-                    if (sid != null) {
-                        dashboardVm.refreshAfterLapor(sid)
-                        onNavigate(MainScreen.PATROL_SESSION)
-                    } else {
-                        onNavigate(MainScreen.BERANDA)
-                    }
-                },
-                onBack = { onNavigate(MainScreen.LAPOR) },
-            )
-        }
         MainScreen.PATROL_SESSION -> PatrolSessionScreen(
             taskId = surveyId.orEmpty(),
             user = user,
@@ -611,11 +566,6 @@ private fun MainScaffold(
             onBack = {
                 surveyId = null
                 onNavigate(MainScreen.TUGAS)
-            },
-            onTambahLaporan = { surveyTaskId, roadName, kecamatan ->
-                laporVm.reset()
-                laporVm.setSurveyTask(surveyTaskId, roadName, kecamatan)
-                onNavigate(MainScreen.LAPOR)
             },
             onOpenReport = ::openDetail,
         )
@@ -731,25 +681,8 @@ private fun MainScaffold(
                     )
                     HorizontalDivider(color = Color(0xFFD0DAE8), thickness = 1.dp)
                 },
-                // CTA upload mengambang — disembunyikan di tab PETA (agar tidak menimpa kartu detail) dan PROFIL.
-                floatingActionButton = {
-                    if (mainScreen != MainScreen.PETA && mainScreen != MainScreen.PROFIL) {
-                        Box(
-                            Modifier
-                                .size(56.dp)
-                                .clip(CircleShape)
-                                .background(BrandBlue)
-                                .clickable {
-                                    laporVm.reset()
-                                    onNavigate(MainScreen.LAPOR)
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(AppIcon.Add, contentDescription = "Upload Laporan",
-                                tint = Color.White, modifier = Modifier.size(28.dp))
-                        }
-                    }
-                },
+                // CTA upload mengambang dihapus: laporan hanya dibuat warga,
+                // petugas mencatat temuan lewat inspeksi.
                 bottomBar = {
                     HorizontalDivider(color = Color(0xFFD0DAE8), thickness = 1.dp)
                     PetugasBottomNav(
@@ -770,10 +703,6 @@ private fun MainScaffold(
                         DashboardScreen(
                             user = user,
                             vm = dashboardVm,
-                            onLapor = {
-                                laporVm.reset()
-                                onNavigate(MainScreen.LAPOR)
-                            },
                             onOpenLaporanTab = { goTab(PetugasTab.LAPORAN) },
                             onOpenTugasTab = { goTab(PetugasTab.TUGAS) },
                             onOpenDetail = ::openDetail,

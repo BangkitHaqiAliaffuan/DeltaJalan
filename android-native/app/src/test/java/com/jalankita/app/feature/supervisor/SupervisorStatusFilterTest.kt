@@ -47,18 +47,6 @@ class SupervisorStatusFilterTest {
         )
     }
 
-    @Test
-    fun `kartu jadwal patroli memakai pill bersama`() {
-        val layar = baca("feature/supervisor/PatrolListScreen.kt")
-        assertTrue(
-            "Badge Aktif/Nonaktif memakai StatusBadge.",
-            layar.contains("StatusBadge("),
-        )
-        assertFalse(
-            "Badge buatan sendiri tidak boleh tersisa.",
-            layar.contains("if (aktif) Color(0xFFF0FDF4)"),
-        )
-    }
 
     @Test
     fun `kartu laporan memakai pill status bersama`() {

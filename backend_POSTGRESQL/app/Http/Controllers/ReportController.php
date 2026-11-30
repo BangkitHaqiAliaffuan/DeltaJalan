@@ -19,13 +19,14 @@ use App\Notifications\ReportApprovedNotification;
 use App\Notifications\ReportEditedNotification;
 use App\Notifications\ReportRejectedNotification;
 use App\Notifications\ReportReopenedNotification;
-// ── TRUST SCORE [NONAKTIF] — use App\Services\TrustScoreService;
 use App\Notifications\TeamAssignedNotification;
+// ── TRUST SCORE [NONAKTIF] — use App\Services\TrustScoreService;
 use App\Notifications\TriageUpdatedNotification;
 use App\Services\DuplicateCheckService;
 use App\Services\GeographicService;
 use App\Services\InspectionProgressService;
 use App\Services\PciService;
+use App\Support\ApiError;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -445,8 +446,31 @@ class ReportController extends Controller
      *
      * @param  Request  $request  Data form dari frontend React
      */
+    /**
+     * Penjaga: laporan kerusakan hanya dibuat oleh warga.
+     *
+     * Keputusan produk (30 Nov 2026): petugas tidak lagi mengunggah laporan
+     * sendiri. Temuan petugas dicatat lewat inspeksi
+     * (`POST /inspection-sessions/{session}/discovered-reports`).
+     */
+    private function tolakPetugas(Request $request): ?JsonResponse
+    {
+        if ($request->user()?->role !== 'petugas') {
+            return null;
+        }
+
+        return ApiError::fail(
+            'Laporan hanya dapat dibuat oleh warga. Petugas mencatat temuan lewat inspeksi.',
+            403,
+            'REPORT_PETUGAS_DINONAKTIF',
+        );
+    }
+
     public function store(Request $request): JsonResponse
     {
+        if ($tolak = $this->tolakPetugas($request)) {
+            return $tolak;
+        }
         // ── LANGKAH 1: Validasi Input ─────────────────────────────────────
         try {
             $validated = $request->validate([
@@ -843,6 +867,14 @@ class ReportController extends Controller
         // Filter by source (warga/petugas)
         if ($request->filled('source')) {
             $query->where('source', $request->input('source'));
+        }
+
+        // Laporan yang menunggu inspeksi tetapi belum bisa diantrekan otomatis
+        // (tim belum terpetakan / kuota harian habis / fitur dimatikan). Tanpa
+        // filter ini, laporan seperti itu hanya terlihat kalau detailnya dibuka
+        // satu per satu — mudah tenggelam.
+        if ($request->boolean('needs_inspection')) {
+            $query->where('system_notes', 'like', '%[PERLU INSPEKSI]%');
         }
 
         // Search — cari berdasarkan report_code, road_name, reporter_name
@@ -1638,6 +1670,9 @@ class ReportController extends Controller
      */
     public function storeBatch(Request $request): JsonResponse
     {
+        if ($tolak = $this->tolakPetugas($request)) {
+            return $tolak;
+        }
         try {
             $validated = $request->validate([
                 'batch_id' => 'required|uuid',

@@ -1,7 +1,6 @@
 package com.jalankita.app.core.data
 
 import com.jalankita.app.core.network.ApiService
-import com.jalankita.app.core.network.PatrolScheduleDto
 import com.jalankita.app.core.network.ReportItemDto
 import com.jalankita.app.core.network.StatsDto
 import com.jalankita.app.core.network.WargaMapData
@@ -72,13 +71,6 @@ class DashboardRepository @Inject constructor(
             throw e
         }
     }
-
-    /** GET /api/patrol-schedules?team_id= — jadwal patroli tim. */
-    suspend fun patrolSchedules(teamId: String?): DashboardResult<List<PatrolScheduleDto>> =
-        runCatchingDashboard {
-            if (teamId.isNullOrBlank()) return@runCatchingDashboard emptyList()
-            api.patrolSchedules(teamId = teamId).data.orEmpty()
-        }
 
     /** GET /api/reports/map-data — sebaran untuk tab Peta petugas. */
     suspend fun mapData(): DashboardResult<WargaMapData> = runCatchingDashboard {

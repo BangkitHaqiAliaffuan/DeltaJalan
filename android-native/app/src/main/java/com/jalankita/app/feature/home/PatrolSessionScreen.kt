@@ -63,7 +63,6 @@ fun PatrolSessionScreen(
     user: UserDto,
     vm: DashboardViewModel,
     onBack: () -> Unit,
-    onTambahLaporan: (surveyId: String, roadName: String?, kecamatan: String?) -> Unit,
     onOpenReport: (String) -> Unit,
     modifier: Modifier = Modifier,
     /** Khusus supervisor: buka dialog antrean inspeksi untuk task ini. */
@@ -102,7 +101,6 @@ fun PatrolSessionScreen(
             else -> PatrolSessionBody(
                 task = task,
                 user = user,
-                onTambahLaporan = { onTambahLaporan(task.id, task.roadName, task.kecamatan) },
                 onOpenReport = onOpenReport,
                 onQueueInspection = onQueueInspection,
             )
@@ -114,13 +112,10 @@ fun PatrolSessionScreen(
 private fun PatrolSessionBody(
     task: SurveyTask,
     user: UserDto,
-    onTambahLaporan: () -> Unit,
     onOpenReport: (String) -> Unit,
     onQueueInspection: (() -> Unit)? = null,
 ) {
     val reports = task.reports.orEmpty()
-    val isPetugas = user.role == UserRole.PETUGAS
-    val canUpload = isPetugas && task.status == "aktif"
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -186,17 +181,6 @@ private fun PatrolSessionBody(
             }
         }
 
-        // ── Tombol tambah laporan (hanya petugas & sesi aktif) ──
-        if (canUpload) {
-            item {
-                BrandPrimaryButton(
-                    "Tambah Laporan Patroli",
-                    onClick = onTambahLaporan,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
         // ── Antrean inspeksi (hanya supervisor, sesi aktif) ──
         // Laporan yang diantrekan di sini menjadi tugas petugas pada menu Tugas,
         // jadi supervisor tidak perlu memilah laporan satu per satu di lapangan.
@@ -239,7 +223,7 @@ private fun PatrolSessionBody(
                 EmptyState(
                     icon = AppIcon.Camera,
                     title = "Belum ada laporan",
-                    subtitle = if (canUpload) "Tekan \"Tambah Laporan Patroli\" untuk mulai." else "Belum ada laporan untuk sesi ini.",
+                    subtitle = if (reports.isEmpty()) "Belum ada laporan untuk sesi ini." else "Semua laporan sesi ini.",
                 )
             }
         }

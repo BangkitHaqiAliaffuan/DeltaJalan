@@ -28,14 +28,9 @@ Schedule::call(function () {
 // Hapus laporan Ditolak yang sudah > N hari (default 3)
 Schedule::command('jalan-kita:purge-rejected-reports')->dailyAt('02:00');
 
-// Generate patrol tasks setiap jam 06:00 untuk 3 hari ke depan — petugas selalu punya task H-3
-Schedule::command('patrol:generate-tasks --days=3')->dailyAt('06:00');
-
-// Patrol reminder jam 09:00 — beri tahu petugas jadwal patroli hari ini
+// Pengingat pagi 09:00 — kunjungan inspeksi tim hari ini (dibuat AdHocVisitPlanner
+// atau supervisor lewat POST /survei). Penjadwalan patroli sudah dihapus.
 Schedule::command('patrol:reminder-morning')->dailyAt('09:00');
-
-// Patrol reminder jam 16:00 — ingatkan menyelesaikan laporan patrol hari ini
-Schedule::command('patrol:reminder-evening')->dailyAt('16:00');
 
 // Rekalkulasi PCI setiap jam — update laporan yang AI-nya selesai diproses via queue
 Schedule::command('pci:recalculate')->hourly();

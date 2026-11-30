@@ -1,22 +1,15 @@
 package com.jalankita.app.core.data
 
-import com.jalankita.app.core.network.AnalyzeBatchResponse
-import com.jalankita.app.core.network.AnalyzeResponse
 import com.jalankita.app.core.network.ApiErrorResponse
 import com.jalankita.app.core.network.ApiService
-import com.jalankita.app.core.network.CreateReportResponse
-import com.jalankita.app.core.network.DetectionDto
 import com.jalankita.app.core.network.ExistingReportDto
 import com.jalankita.app.core.network.MulaiRequest
 import com.jalankita.app.core.network.ProgressItemDto
-import com.jalankita.app.core.network.ReportDataDto
 import com.jalankita.app.core.network.UpdateReportData
 import com.jalankita.app.core.network.UpdateReportRequest
 import com.squareup.moshi.Moshi
-import com.squareup.moshi.Types
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
-import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
@@ -34,126 +27,7 @@ class ReportRepository @Inject constructor(
     private val moshi: Moshi,
 ) {
     private val textMedia = "text/plain".toMediaType()
-    private val detectionsAdapter = moshi.adapter<List<DetectionDto>>(
-        Types.newParameterizedType(List::class.java, DetectionDto::class.java),
-    )
 
-    /** POST /api/analyze — analisis AI satu foto. */
-    suspend fun analyze(
-        imageFile: File,
-        latitude: Double?,
-        longitude: Double?,
-    ): ReportResult<AnalyzeResponse> {
-        return runCatchingNetwork {
-            api.analyze(
-                // PENTING: endpoint /analyze mengharapkan field bernama "file"
-                // (ReportController.php:91 `'file' => required`).
-                file = imageFile.asFormPart("file"),
-                latitude = latitude?.toString()?.toRequestBody(textMedia),
-                longitude = longitude?.toString()?.toRequestBody(textMedia),
-            )
-        }
-    }
-
-    /**
-     * POST /api/analyze-batch — analisis banyak foto sekaligus (maks 20 server).
-     * Field multipart bernama `files[]` (AIController:53 `'files' => array`).
-     * `latitude`/`longitude` WAJIB (fallback koordinat bila EXIF kosong).
-     */
-    suspend fun analyzeBatch(
-        imageFiles: List<File>,
-        latitude: Double,
-        longitude: Double,
-    ): ReportResult<AnalyzeBatchResponse> {
-        return runCatchingNetwork {
-            api.analyzeBatch(
-                files = imageFiles.map { it.asFormPart("files[]") },
-                latitude = latitude.toString().toRequestBody(textMedia),
-                longitude = longitude.toString().toRequestBody(textMedia),
-            )
-        }
-    }
-
-    /**
-     * POST /api/reports/batch — simpan laporan multi-foto.
-     * `panjang`/`lebar` = dimensi PER FOTO (urutan sama dgn `imageFiles`).
-     * `koordinat_sumber`: "exif" bila semua foto ber-GPS, else "manual".
-     */
-    suspend fun createReportBatch(
-        batchId: String,
-        roadName: String,
-        district: String,
-        latitude: Double,
-        longitude: Double,
-        koordinatSumber: String,
-        panjang: List<Double>,
-        lebar: List<Double>,
-        catatan: String?,
-        surveyTaskId: String?,
-        imageFiles: List<File>,
-    ): ReportResult<ReportDataDto> {
-        return runCatchingNetwork {
-            val res = api.storeBatch(
-                batchId = batchId.toRequestBody(textMedia),
-                roadName = roadName.toRequestBody(textMedia),
-                district = district.toRequestBody(textMedia),
-                latitude = latitude.toString().toRequestBody(textMedia),
-                longitude = longitude.toString().toRequestBody(textMedia),
-                koordinatSumber = koordinatSumber.toRequestBody(textMedia),
-                kerusakanPanjang = panjang.map { it.toString().toRequestBody(textMedia) },
-                kerusakanLebar = lebar.map { it.toString().toRequestBody(textMedia) },
-                catatan = catatan?.takeIf { it.isNotBlank() }?.toRequestBody(textMedia),
-                surveyTaskId = surveyTaskId
-                    ?.takeIf { it.isNotBlank() && !it.startsWith("schedule-") }
-                    ?.toRequestBody(textMedia),
-                files = imageFiles.map { it.asFormPart("files[]") },
-            )
-            res.data ?: throw Exception(res.message ?: "Laporan gagal disimpan.")
-        }
-    }
-
-    /** POST /api/reports — simpan laporan tunggal. */
-    suspend fun createReport(
-        reporterName: String,
-        roadName: String,
-        district: String,
-        latitude: Double,
-        longitude: Double,
-        panjang: Double,
-        lebar: Double,
-        catatan: String?,
-        imageFile: File,
-        ai: AnalyzeResponse?,
-        /** Opsional: ikat ke sesi patroli. Id sintetis "schedule-*" → JANGAN dikirim (aturan web). */
-        surveyTaskId: String? = null,
-    ): ReportResult<ReportDataDto> {
-        return runCatchingNetwork {
-            val res: CreateReportResponse = api.createReport(
-                reporterName = reporterName.toRequestBody(textMedia),
-                roadName = roadName.toRequestBody(textMedia),
-                district = district.toRequestBody(textMedia),
-                latitude = latitude.toString().toRequestBody(textMedia),
-                longitude = longitude.toString().toRequestBody(textMedia),
-                kerusakanPanjang = panjang.toString().toRequestBody(textMedia),
-                kerusakanLebar = lebar.toString().toRequestBody(textMedia),
-                catatan = catatan?.takeIf { it.isNotBlank() }?.toRequestBody(textMedia),
-                totalDetections = ai?.total?.toString()?.toRequestBody(textMedia),
-                overallSeverity = ai?.overallSeverity?.toRequestBody(textMedia),
-                aiRawOutput = ai?.detections
-                    ?.let { detectionsAdapter.toJson(it) }
-                    ?.toRequestBody(textMedia),
-                imageResult = ai?.imageResult?.toRequestBody(textMedia),
-                // Id sintetis "schedule-..." bukan task nyata → jangan diikat (server exists:survey_tasks,id).
-                surveyTaskId = surveyTaskId
-                    ?.takeIf { it.isNotBlank() && !it.startsWith("schedule-") }
-                    ?.toRequestBody(textMedia),
-                image = imageFile.asFormPart("image"),
-            )
-            res.data ?: throw Exception(res.message ?: "Laporan gagal disimpan.")
-        }
-    }
-
-    /** Part multipart file gambar dengan nama field eksplisit. */
     private fun File.asFormPart(fieldName: String): MultipartBody.Part =
         MultipartBody.Part.createFormData(fieldName, name, asRequestBody("image/jpeg".toMediaType()))
 

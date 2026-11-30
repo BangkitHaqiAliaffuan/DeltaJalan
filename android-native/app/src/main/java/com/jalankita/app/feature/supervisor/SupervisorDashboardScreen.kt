@@ -75,7 +75,6 @@ fun SupervisorDashboardScreen(
     vm: SupervisorViewModel,
     onOpenReview: () -> Unit,
     onOpenDetail: (String) -> Unit,
-    onOpenPatrol: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(Unit) { vm.loadDashboard() }
@@ -109,30 +108,6 @@ fun SupervisorDashboardScreen(
                     fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(12.dp))
-                // Pintu masuk Jadwal Patroli Rutin (pola supervisor/patrol-schedule web).
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White)
-                        .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(12.dp))
-                        .clickable(onClick = onOpenPatrol)
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFEEF3FA)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(AppIcon.CalendarMonth, contentDescription = null, tint = BrandBlue, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Jadwal Patroli Rutin", color = TextDark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text("Atur pola patroli tim satgas", color = TextMuted, fontSize = 12.sp)
-                    }
-                    Icon(AppIcon.ChevronRight, contentDescription = null, tint = TextMuted, modifier = Modifier.size(20.dp))
-                }
                 Spacer(Modifier.height(8.dp))
                 // Tombol Export Rekap Laporan Bulanan (PDF / Excel).
                 Row(

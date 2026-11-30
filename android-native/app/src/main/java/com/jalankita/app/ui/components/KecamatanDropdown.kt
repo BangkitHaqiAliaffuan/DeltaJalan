@@ -1,4 +1,4 @@
-package com.jalankita.app.feature.lapor.components
+package com.jalankita.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

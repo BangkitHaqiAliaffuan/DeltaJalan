@@ -9,12 +9,13 @@ export default function Fab() {
   if (!user) return null;
 
   const isWarga = user.role === "warga";
-  const isPetugas = user.role === "petugas";
 
-  if (!isPetugas && !isWarga) return null;
+  // Tombol tambah laporan hanya untuk warga: laporan kerusakan tidak lagi
+  // dibuat petugas (temuan petugas dicatat lewat inspeksi).
+  if (!isWarga) return null;
   if (!isNativePlatform()) return null;
 
-  const to = isWarga ? "/warga/lapor" : "/upload";
+  const to = "/warga/lapor";
 
   return (
     <Link

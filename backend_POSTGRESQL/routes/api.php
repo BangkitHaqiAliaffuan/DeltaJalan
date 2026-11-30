@@ -6,7 +6,6 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\NativeInspectionController;
 use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\PatrolScheduleController;
 use App\Http\Controllers\PciController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\ReportController;
@@ -391,16 +390,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/survei/{id}', [SurveyTaskController::class, 'show']);
     Route::put('/survei/{id}', [SurveyTaskController::class, 'update']);
     Route::delete('/survei/{id}', [SurveyTaskController::class, 'destroy']);
-
-    // ── Patrol Schedules ─────────────────────────────────────────────────────
-    Route::get('/patrol-schedules/preview', [PatrolScheduleController::class, 'preview']);
-    Route::get('/patrol-schedules', [PatrolScheduleController::class, 'index']);
-    Route::post('/patrol-schedules', [PatrolScheduleController::class, 'store']);
-    Route::get('/patrol-schedules/{id}', [PatrolScheduleController::class, 'show']);
-    Route::put('/patrol-schedules/{id}', [PatrolScheduleController::class, 'update']);
-    Route::delete('/patrol-schedules/{id}', [PatrolScheduleController::class, 'destroy']);
-    Route::post('/patrol-schedules/{id}/generate', [PatrolScheduleController::class, 'generate']);
-    Route::post('/patrol-schedules/{id}/toggle', [PatrolScheduleController::class, 'toggle']);
 
     // ── Teams ────────────────────────────────────────────────────────────────
     Route::get('/teams', [TeamController::class, 'index']);

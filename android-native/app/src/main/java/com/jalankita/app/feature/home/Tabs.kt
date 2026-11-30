@@ -43,7 +43,6 @@ import com.jalankita.app.core.network.SurveyTask
 import com.jalankita.app.core.network.UserDto
 import com.jalankita.app.ui.components.AppIcon
 import com.jalankita.app.feature.home.components.EmptyState
-import com.jalankita.app.feature.home.components.PatrolCompactCard
 import com.jalankita.app.ui.components.report.ReportCard
 import com.jalankita.app.feature.home.components.SectionHeader
 import com.jalankita.app.feature.home.components.SkeletonCard
@@ -89,7 +88,7 @@ fun TugasScreen(
             )
         }
         item(key = "patrol-h") {
-            SectionHeader(icon = AppIcon.CalendarMonth, title = "Jadwal Patroli Tim")
+            SectionHeader(icon = AppIcon.CalendarMonth, title = "Kunjungan Inspeksi Tim")
         }
         when {
             vm.surveysLoading && vm.surveys.isEmpty() -> item(key = "patrol-skel") { SkeletonCard() }
@@ -97,7 +96,7 @@ fun TugasScreen(
                 EmptyState(
                     icon = AppIcon.CalendarMonth,
                     title = "Belum ada sesi patroli",
-                    subtitle = "Jadwal dari supervisor akan muncul di sini",
+                    subtitle = "Kunjungan inspeksi dari supervisor akan muncul di sini",
                 )
             }
             else -> items(vm.surveys, key = { "survey-${it.id}" }) { task ->

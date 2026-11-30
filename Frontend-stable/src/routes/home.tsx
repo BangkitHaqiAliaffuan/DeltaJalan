@@ -7,15 +7,12 @@ import { SkeletonCard } from "@/components/jk/Skeleton";
 import { useAuth } from "@/lib/AuthContext";
 import { useStats, useRecentReports } from "@/hooks/useReportQueries";
 import { ReportCard } from "@/components/jk/ReportCard";
-import { PatrolScheduleCard } from "@/components/jk/PatrolScheduleCard";
-import { usePatrolSchedules } from "@/hooks/usePatrolScheduleQueries";
 import { ConfirmDialog } from "@/components/jk/ConfirmDialog";
 import { ProgressUpdateModal } from "@/components/jk/ProgressUpdateModal";
 import { EstimasiModal } from "@/components/jk/EstimasiModal";
 import { API_BASE_URL } from "@/lib/aiStore";
 import { sanitizeUrls } from "@/lib/imageUrl";
 import type { ActionButton } from "@/components/jk/report-card/types";
-import type { PatrolSchedule } from "@/types/survey";
 import type { Laporan } from "@/types/laporan";
 
 export const Route = createFileRoute("/home")({
@@ -37,9 +34,6 @@ function HomePage() {
     isLoading: reportsLoading,
     refetch: refetchReports,
   } = useRecentReports(token);
-  const schedulesQuery = usePatrolSchedules(user?.team_id ? { team_id: user.team_id } : undefined);
-  const schedules: PatrolSchedule[] =
-    (schedulesQuery.data as { data?: PatrolSchedule[] } | undefined)?.data ?? [];
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
@@ -246,27 +240,6 @@ function HomePage() {
             </div>
           </section>
 
-          {schedules.length > 0 && (
-            <section className="mb-6">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-[15px] font-bold text-[#0F172A] flex items-center gap-2">
-                  <Icon name="calendar_month" className="!text-lg text-[#1e40af]" />
-                  Jadwal Patrolimu
-                </h3>
-                <Link
-                  to="/tugas-saya"
-                  className="text-[12px] font-semibold text-[#1e40af] hover:text-[#173bab] transition-colors"
-                >
-                  Lihat Semua
-                </Link>
-              </div>
-              <PatrolScheduleCard
-                schedules={schedules}
-                isFetching={schedulesQuery.isFetching}
-                compact
-              />
-            </section>
-          )}
 
           {/* ── Tugas Perbaikan Aktif ── */}
           <section className="mb-6">
@@ -352,16 +325,6 @@ function HomePage() {
 
           <section className="mb-6">
             <div className="grid grid-cols-2 gap-3">
-              <Link
-                to="/upload"
-                className="flex items-center gap-3 p-4 bg-primary text-white rounded-lg hover:bg-[#173bab] transition-colors"
-              >
-                <Icon name="add_photo_alternate" className="!text-2xl" />
-                <div className="flex flex-col">
-                  <span className="font-semibold text-sm">Upload Laporan</span>
-                  <span className="text-xs text-white/70">Ambil foto & analisis</span>
-                </div>
-              </Link>
               <Link
                 to="/my-reports"
                 className="flex items-center gap-3 p-4 bg-white border border-[#E2E8F0] rounded-lg hover:bg-gray-50 transition-colors"

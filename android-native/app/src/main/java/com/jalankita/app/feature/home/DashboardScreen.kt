@@ -22,7 +22,6 @@ import com.jalankita.app.core.network.InspectionAssignmentDto
 import com.jalankita.app.feature.home.components.EmptyState
 import com.jalankita.app.feature.home.components.GreetingHero
 import com.jalankita.app.feature.home.components.LatestHeader
-import com.jalankita.app.feature.home.components.PatrolCompactCard
 import com.jalankita.app.feature.home.components.QuickActions
 import com.jalankita.app.feature.home.components.RecentEmptyCard
 import com.jalankita.app.feature.home.components.SectionHeader
@@ -43,7 +42,6 @@ import com.jalankita.app.ui.components.report.ReportCard
 fun DashboardScreen(
     user: UserDto,
     vm: DashboardViewModel,
-    onLapor: () -> Unit,
     onOpenLaporanTab: () -> Unit,
     onOpenTugasTab: () -> Unit,
     onOpenDetail: (String) -> Unit,
@@ -145,25 +143,6 @@ fun DashboardScreen(
                 }
             }
 
-            if (vm.schedules.isNotEmpty()) {
-                item(key = "patrol-title") {
-                    SectionHeader(
-                        icon = AppIcon.CalendarMonth,
-                        title = "Jadwal Patrolimu",
-                        actionLabel = "Lihat Semua",
-                        onAction = onOpenTugasTab,
-                        modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 24.dp),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                }
-                item(key = "patrol-card") {
-                    PatrolCompactCard(
-                        schedules = vm.schedules,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
-            }
-
             // ── Tugas Inspeksi (pengukuran) ──
             // Ditampilkan sebelum "Tugas Perbaikan" karena inspeksi adalah
             // langkah yang menentukan apakah perbaikan perlu dilakukan.
@@ -235,7 +214,6 @@ fun DashboardScreen(
 
             item(key = "quick-actions") {
                 QuickActions(
-                    onUpload = onLapor,
                     onHistory = onOpenLaporanTab,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp),
                 )

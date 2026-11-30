@@ -65,23 +65,6 @@ class TargetSentuhTest {
         )
     }
 
-    @Test
-    fun `hapus foto layar lapor petugas memakai target 44 dp`() {
-        val sumber = readSource("feature/lapor/LaporScreen.kt")
-        val rantai = sebelum(sumber, "vm.removePhoto(i)")
-        assertTrue(
-            "Ikon hapus 20 dp harus dibungkus kotak sentuh 44 dp.",
-            rantai.contains(".size(44.dp)"),
-        )
-        assertTrue(
-            "Aksi hapus harus menempel pada kotak 44 dp.",
-            rantai.contains("clickable(role = Role.Button) { vm.removePhoto"),
-        )
-        assertFalse(
-            "Ikon hapus tidak boleh lagi memakai clickable langsung di ukuran 20 dp.",
-            rantai.contains(".size(20.dp).clickable"),
-        )
-    }
 
     @Test
     fun `navigasi antrean review memakai komponen 44 dp dan label tidak terdesak`() {

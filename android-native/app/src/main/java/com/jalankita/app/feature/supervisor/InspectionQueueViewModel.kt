@@ -80,19 +80,16 @@ class InspectionQueueViewModel @Inject constructor(
 
     fun retry() = load(force = true)
 
-    fun queue(taskId: String, reportIds: List<String>, onQueued: () -> Unit = {}) {
+    fun queue(taskId: String?, reportIds: List<String>, onQueued: () -> Unit = {}) {
         if (submitting) return
         val ids = reportIds.distinct().sorted()
         if (ids.isEmpty()) {
             error = "Pilih minimal 1 laporan."
             return
         }
-        if (taskId.isBlank()) {
-            error = "Sesi patroli tidak diketahui."
-            return
-        }
-
-        val signature = taskId + '|' + ids.joinToString(",")
+        // `taskId == null` berarti "antrekan tanpa jadwal": server membuat
+        // kunjungan hari itu sendiri (AdHocVisitPlanner).
+        val signature = taskId.orEmpty() + '|' + ids.joinToString(",")
         val key = if (signature == retrySignature && retryKey != null) {
             retryKey!!
         } else {

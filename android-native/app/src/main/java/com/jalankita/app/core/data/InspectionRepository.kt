@@ -87,7 +87,7 @@ class InspectionRepository @Inject constructor(
      * harus stabil untuk percobaan yang sama supaya retry tidak membuat sesi
      * atau assignment ganda.
      */
-    suspend fun queue(surveyTaskId: String, reportIds: List<String>, idempotencyKey: String): DashboardResult<InspectionSessionDto> = runInspection {
+    suspend fun queue(surveyTaskId: String?, reportIds: List<String>, idempotencyKey: String): DashboardResult<InspectionSessionDto> = runInspection {
         val ids = reportIds.distinct()
         require(ids.isNotEmpty()) { "Pilih minimal 1 laporan." }
         api.queueInspection(InspectionQueueRequest(surveyTaskId, ids, idempotencyKey)).data

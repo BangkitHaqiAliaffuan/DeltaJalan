@@ -7,6 +7,7 @@ use App\Models\InspectionSession;
 use App\Models\Report;
 use App\Models\SurveyTask;
 use App\Models\SurveyTaskReport;
+use App\Services\AdHocVisitPlanner;
 use App\Services\GeographicService;
 use App\Services\InspectionPhotoGuard;
 use App\Services\PhotoMetadataService;
@@ -60,16 +61,13 @@ class NativeInspectionController extends Controller
     {
         $user = $request->user();
 
-        // Lingkup daftar: `active` (bawaan, perilaku lama), `submitted`, `all`,
-        // atau `tanpa-jadwal` (khusus ADMIN: audit tugas yang tugas patrolinya tidak
-        // punya jadwal pekerjaan; supervisor sengaja tidak diberi akses).
+        // Lingkup daftar: `active` (bawaan), `submitted`, atau `all`.
         // Riwayat inspeksi petugas butuh `submitted` karena tugas yang sudah
         // dikirim sengaja tidak lagi muncul di daftar tugas aktif.
         $scope = strtolower((string) $request->query('status', 'active'));
         $statuses = match ($scope) {
             'submitted' => ['submitted'],
             'all' => array_merge(self::ACTIVE, ['submitted']),
-            'tanpa-jadwal' => self::ACTIVE,
             default => self::ACTIVE,
         };
 
@@ -77,31 +75,17 @@ class NativeInspectionController extends Controller
             ->whereIn('status', $statuses)
             ->whereHas('session', fn ($session) => $session->where('status', 'active'));
 
-        if ($scope === 'tanpa-jadwal') {
-            // KHUSUS ADMIN. Supervisor tidak perlu melihat daftar ini: sumber tugas
-            // tanpa jadwal sudah ditutup di hulu (`queue()` menolak 422 dan UI tidak
-            // lagi memilih sesi tanpa tanggal). Daftar ini hanya alat audit untuk
-            // sisa data lama, sepadan dengan `inspections:cleanup-unscheduled`.
-            if ($user->role !== 'admin') {
-                return response()->json(['message' => 'Forbidden'], 403);
-            }
-            // Kebalikan dari penyaringan di bawah: hanya tugas yang jadwalnya tidak ada.
-            $query->whereHas('session.task', fn ($t) => $t->where(
-                fn ($w) => $w->whereNull('tanggal_patroli')->orWhere('status', 'dibatalkan')
-            ));
-        } elseif ($scope !== 'submitted') {
-            // ── Tugas tanpa jadwal pekerjaan disembunyikan dari petugas ────────
-            // Penanda jadwal adalah `survey_tasks.tanggal_patroli`, BUKAN
-            // `patrol_schedule_id`: kolom terakhir tidak pernah diisi generator
-            // jadwal (baru diperbaiki 2026-11-29), jadi memakainya akan
-            // menyembunyikan SELURUH tugas inspeksi.
-            // Pengecualian: assignment `started` tetap tampil — pekerjaan sedang
-            // berjalan dan hasilnya masih harus dikirim petugas.
-            $punyaJadwal = fn ($task) => $task->whereNotNull('tanggal_patroli')
+        if ($scope !== 'submitted') {
+            // ── Hanya kunjungan yang masih berlaku ────────────────────────────
+            // Sejak penjadwalan dihapus (30 Nov 2026), setiap kunjungan inspeksi
+            // dibuat bertanggal oleh `AdHocVisitPlanner`/supervisor, sehingga
+            // baris tanpa tanggal hanya bisa berasal dari data lama (ruas jalan
+            // hasil `assignRoads`). Baris itu tidak pernah bisa dikerjakan.
+            $kunjunganSah = fn ($task) => $task->whereNotNull('tanggal_patroli')
                 ->where('status', '!=', 'dibatalkan');
             $query->where(fn ($w) => $w->where('status', 'started')
                 ->orWhere('status', 'submitted')
-                ->orWhereHas('session.task', $punyaJadwal));
+                ->orWhereHas('session.task', $kunjunganSah));
         }
         if ($request->filled('date')) {
             $query->whereHas('session.task', fn ($task) => $task->whereDate('tanggal_patroli', $request->string('date')->toString()));
@@ -246,18 +230,48 @@ class NativeInspectionController extends Controller
             'report_ids.*' => 'uuid|exists:reports,id', 'idempotency_key' => 'nullable|string|max:120',
         ]);
         $taskId = $session?->survey_task_id ?? ($v['survey_task_id'] ?? null);
+
         if ($taskId === null) {
-            return response()->json(['message' => 'survey_task_id wajib diisi.'], 422);
+            // ── Inspeksi TANPA jadwal ────────────────────────────────────────
+            // Supervisor boleh mengantrekan laporan tanpa memilih shift patroli.
+            // Sistem membuat kunjungan hari itu untuk kecamatan laporan
+            // (AdHocVisitPlanner), lalu jalur antrean yang sama dipakai.
+            $idLaporan = array_values(array_unique($v['report_ids']));
+            $kecamatan = Report::whereIn('id', $idLaporan)
+                ->pluck('district')
+                ->filter()
+                ->unique();
+
+            if ($kecamatan->count() > 1) {
+                return response()->json([
+                    'message' => 'Satu kunjungan hanya untuk satu kecamatan. Pisahkan laporan per kecamatan.',
+                    'error_code' => 'MIXED_DISTRICTS',
+                ], 422);
+            }
+
+            $laporanPertama = Report::find($idLaporan[0]);
+            $kunjungan = $laporanPertama !== null
+                ? app(AdHocVisitPlanner::class)->visitForToday($laporanPertama)
+                : null;
+
+            if ($kunjungan === null) {
+                return response()->json([
+                    'message' => 'Tim untuk kecamatan ini belum terpetakan, sehingga kunjungan otomatis tidak bisa dibuat.',
+                    'error_code' => 'TEAM_NOT_RESOLVED',
+                ], 422);
+            }
+
+            $taskId = $kunjungan->id;
         }
         $task = SurveyTask::with('team')->findOrFail($taskId);
 
-        // ── Tolak tugas tanpa jadwal pekerjaan ────────────────────────────────
+        // ── Tolak baris yang bukan kunjungan inspeksi ─────────────────────────
         // Baris "ruas jalan" dari `TeamController::assignRoads` hidup di tabel yang
-        // sama tanpa `tanggal_patroli`, dan UI supervisor sempat memilihnya sebagai
-        // sesi aktif. Akibatnya petugas menerima tugas inspeksi tanpa jadwal.
+        // sama tanpa `tanggal_patroli`; baris itu tidak pernah bisa dikerjakan dan
+        // ditolak di sini, bukan dipilih diam-diam sebagai sesi aktif.
         if ($task->tanggal_patroli === null || $task->status !== 'aktif') {
             return response()->json([
-                'message' => 'Tugas patroli ini tidak punya jadwal pekerjaan (tanggal patroli kosong atau sudah tidak aktif).',
+                'message' => 'Kunjungan ini tidak dapat dipakai: tanggal kunjungan kosong atau sudah tidak aktif.',
                 'error_code' => 'TASK_WITHOUT_SCHEDULE',
             ], 422);
         }
@@ -304,7 +318,6 @@ class NativeInspectionController extends Controller
                 DB::table('inspection_sessions')->insertOrIgnore([
                     'id' => (string) Str::uuid(),
                     'survey_task_id' => $task->id,
-                    'patrol_schedule_id' => $task->patrol_schedule_id,
                     'team_id' => $task->team_id,
                     'started_by' => $actorId,
                     'schedule_type' => 'report_inspection',
@@ -732,8 +745,7 @@ class NativeInspectionController extends Controller
                 if ($locked->result !== 'submitted') {
                     abort(422, 'Hasil inspeksi sudah direview.');
                 }
-                $newSession = InspectionSession::create(['id' => (string) Str::uuid(), 'survey_task_id' => $assignment->survey_task_id, 'patrol_schedule_id' => $assignment->session->patrol_schedule_id, 'team_id' => $assignment->team_id, 'started_by' => $request->user()->id, 'schedule_type' => 'reinspection', 'status' => 'active', 'started_at' => now(), 'idempotency_key' => $key, 'request_fingerprint' => $fingerprint]);
-                SurveyTaskReport::create(['id' => (string) Str::uuid(), 'survey_task_id' => $assignment->survey_task_id, 'inspection_session_id' => $newSession->id, 'report_id' => $assignment->report_id, 'team_id' => $assignment->team_id, 'status' => 'assigned', 'assigned_at' => now()]);
+                $newSession = InspectionSession::create(['id' => (string) Str::uuid(), 'survey_task_id' => $assignment->survey_task_id, 'team_id' => $assignment->team_id, 'started_by' => $request->user()->id, 'schedule_type' => 'reinspection', 'status' => 'active', 'started_at' => now(), 'idempotency_key' => $key, 'request_fingerprint' => $fingerprint]);
                 // Hasil lama tetap tersimpan sebagai histori, tetapi ditandai sudah
                 // direview supaya tidak muncul terus di /inspection-results/pending.
                 $locked->update(['result' => 'reinspection_requested'] + $reviewFields);

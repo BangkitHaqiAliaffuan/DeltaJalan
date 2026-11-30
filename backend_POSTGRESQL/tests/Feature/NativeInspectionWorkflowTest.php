@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\InspectionResult;
 use App\Models\InspectionSession;
-use App\Models\PatrolSchedule;
 use App\Models\Report;
 use App\Models\SurveyTask;
 use App\Models\SurveyTaskReport;
@@ -43,73 +42,26 @@ class NativeInspectionWorkflowTest extends TestCase
         $this->assertFalse(GeographicService::isInSidoarjo(-7.65, 112.96));
     }
 
-    public function test_supervisor_schedule_mutations_are_scoped_at_runtime(): void
+    /**
+     * Sesi yang dibuat tanpa fingerprint (mis. dari kunjungan otomatis) harus bisa
+     * diikat oleh antrean: fingerprint baru terisi setelah antrean pertama, dan
+     * permintaan kedua tidak menggandakan assignment.
+     */
+    public function test_existing_inspection_session_can_be_bound_by_queue_without_fixed_fingerprint(): void
     {
-        [$supervisor, , $inScopeTeam] = $this->teamFixture(supervisorInScope: true, attachPetugas: false);
-        $outsideUptdId = (string) Str::uuid();
-        DB::table('uptd')->insert([
-            'id' => $outsideUptdId,
-            'nama' => 'UPTD Di Luar Scope',
-            'kecamatan_wilayah' => json_encode(['Krian']),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-        $outsideTeam = Team::create([
+        [$supervisor, $petugas, $task, $report] = $this->inspectionFixture(supervisorInScope: true);
+        Sanctum::actingAs($supervisor);
+
+        $session = InspectionSession::create([
             'id' => (string) Str::uuid(),
-            'name' => 'Tim Di Luar Scope',
-            'uptd_id' => $outsideUptdId,
-        ]);
-        $inScopeSchedule = $this->createSchedule($inScopeTeam, $supervisor);
-        $outsideSchedule = $this->createSchedule($outsideTeam, $supervisor);
-
-        Sanctum::actingAs($supervisor);
-
-        $this->postJson('/api/patrol-schedules/'.$inScopeSchedule->id.'/toggle')
-            ->assertOk();
-        $this->assertDatabaseHas('patrol_schedules', [
-            'id' => $inScopeSchedule->id,
-            'status' => 'nonaktif',
-        ]);
-
-        $this->postJson('/api/patrol-schedules/'.$outsideSchedule->id.'/toggle')
-            ->assertForbidden();
-        $this->assertDatabaseHas('patrol_schedules', [
-            'id' => $outsideSchedule->id,
-            'status' => 'aktif',
-        ]);
-
-        $this->deleteJson('/api/patrol-schedules/'.$outsideSchedule->id)
-            ->assertForbidden();
-        $this->assertDatabaseHas('patrol_schedules', ['id' => $outsideSchedule->id]);
-
-        $this->deleteJson('/api/patrol-schedules/'.$inScopeSchedule->id)
-            ->assertOk();
-        $this->assertDatabaseMissing('patrol_schedules', ['id' => $inScopeSchedule->id]);
-    }
-
-    public function test_generated_inspection_session_can_be_bound_by_queue_without_fixed_fingerprint(): void
-    {
-        [$supervisor, $petugas, $team] = $this->teamFixture(supervisorInScope: true, attachPetugas: false);
-        Sanctum::actingAs($supervisor);
-        $startDate = now()->addDay()->toDateString();
-
-        $scheduleResponse = $this->postJson('/api/patrol-schedules', [
-            'team_id' => $team->id,
-            'hari' => ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'],
-            'kecamatan_list' => ['Sidoarjo'],
-            'frekuensi' => 'setiap_minggu',
-            'start_date' => $startDate,
-            'end_date' => $startDate,
-            'alasan_tugas' => 'rutin',
+            'survey_task_id' => $task->id,
+            'team_id' => $task->team_id,
+            'started_by' => $petugas->id,
             'schedule_type' => 'report_inspection',
-        ])->assertCreated();
-
-        $scheduleId = $scheduleResponse->json('data.id');
-        $task = SurveyTask::where('patrol_schedule_id', $scheduleId)->firstOrFail();
-        $session = InspectionSession::where('survey_task_id', $task->id)->firstOrFail();
-        $this->assertNull($session->request_fingerprint);
-
-        $report = $this->createReport($task, $petugas);
+            'status' => 'active',
+            'started_at' => now(),
+            'request_fingerprint' => null,
+        ]);
 
         $this->postJson('/api/inspection-sessions/'.$session->id.'/queue', [
             'report_ids' => [$report->id],
@@ -583,23 +535,6 @@ class NativeInspectionWorkflowTest extends TestCase
         $report = $this->createReport($task, $petugas);
 
         return [$supervisor, $petugas, $task, $report];
-    }
-
-    private function createSchedule(Team $team, User $creator): PatrolSchedule
-    {
-        return PatrolSchedule::create([
-            'id' => (string) Str::uuid(),
-            'team_id' => $team->id,
-            'hari' => ['Senin', 'Selasa', 'Rabu'],
-            'kecamatan_list' => ['Sidoarjo'],
-            'frekuensi' => 'setiap_minggu',
-            'start_date' => now()->addDay()->toDateString(),
-            'end_date' => now()->addDay()->toDateString(),
-            'alasan_tugas' => 'rutin',
-            'status' => 'aktif',
-            'created_by' => $creator->id,
-            'schedule_type' => 'patrol',
-        ]);
     }
 
     private function createReport(SurveyTask $task, User $petugas): Report

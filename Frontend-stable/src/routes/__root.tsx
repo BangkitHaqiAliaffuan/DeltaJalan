@@ -10,7 +10,6 @@ import {
 } from "@tanstack/react-router";
 
 import { Toaster } from "sonner";
-import { SubmissionQueue } from "@/components/jk/SubmissionQueue";
 import { AuthProvider } from "@/lib/AuthContext";
 
 function NotFoundComponent() {
@@ -158,7 +157,6 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <Outlet />
-        <SubmissionQueue />
       </AuthProvider>
     </QueryClientProvider>
   );
