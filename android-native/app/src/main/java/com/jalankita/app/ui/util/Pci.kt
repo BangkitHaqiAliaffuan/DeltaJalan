@@ -7,26 +7,38 @@ import androidx.compose.ui.graphics.Color
  * Dipakai kartu laporan (warna teks) + PciCard (bar & badge).
  */
 
-private data class PciRange(val label: String, val min: Int, val max: Int, val color: Long)
+private data class PciRange(val label: String, val minScore: Double, val color: Long)
 
-private val CONDITION_MAP = listOf(
-    PciRange("Baik", 86, 100, 0xFF22C55E),
-    PciRange("Rusak Ringan", 71, 85, 0xFF86EFAC),
-    PciRange("Rusak Sedang", 56, 70, 0xFFEAB308),
-    PciRange("Rusak Berat", 41, 55, 0xFFF97316),
-    PciRange("Kritis", 0, 40, 0xFFEF4444),
+/**
+ * Ambang BATAS BAWAH per kategori (bukan rentang tertutup).
+ *
+ * Rentang tertutup menyisakan celah pada skor berdesimal: 85,4 tidak cocok
+ * dengan "71–85" maupun "86–100", lalu jatuh ke fallback "Kritis".
+ * Keluhan nyata: PCI 85,4 tampil sebagai Kritis.
+ */
+private val CONDITION_THRESHOLDS = listOf(
+    PciRange("Baik", 86.0, 0xFF22C55E),
+    PciRange("Rusak Ringan", 71.0, 0xFF86EFAC),
+    PciRange("Rusak Sedang", 56.0, 0xFFEAB308),
+    PciRange("Rusak Berat", 41.0, 0xFFF97316),
 )
 
-/** Label kondisi: Baik / Rusak Ringan / Rusak Sedang / Rusak Berat / Kritis. */
+private const val KRITIS_COLOR = 0xFFEF4444L
+private const val UNKNOWN_COLOR = 0xFF6B7280L
+
+/**
+ * Label kondisi: Baik / Rusak Ringan / Rusak Sedang / Rusak Berat / Kritis.
+ * Skor kosong berarti BELUM dianalisis AI — bukan kritis.
+ */
 fun pciConditionLabel(score: Double?): String {
-    if (score == null) return "Kritis"
-    return CONDITION_MAP.firstOrNull { score >= it.min && score <= it.max }?.label ?: "Kritis"
+    if (score == null) return "Belum Dianalisis"
+    return CONDITION_THRESHOLDS.firstOrNull { score >= it.minScore }?.label ?: "Kritis"
 }
 
 /** Warna teks/dot PCI (hex persis lib/pci.ts). */
 fun pciColor(score: Double?): Color {
-    val label = pciConditionLabel(score)
-    val hex = CONDITION_MAP.firstOrNull { it.label == label }?.color ?: 0xFF6B7280
+    if (score == null) return Color(UNKNOWN_COLOR)
+    val hex = CONDITION_THRESHOLDS.firstOrNull { score >= it.minScore }?.color ?: KRITIS_COLOR
     return Color(hex)
 }
 
@@ -38,6 +50,7 @@ fun pciBgColor(score: Double?): PciBadgeColors = when (pciConditionLabel(score))
     "Rusak Ringan" -> PciBadgeColors(Color(0xFFF0FDF4), Color(0xFF15803D))
     "Rusak Sedang" -> PciBadgeColors(Color(0xFFFEF9C3), Color(0xFF854D0E))
     "Rusak Berat" -> PciBadgeColors(Color(0xFFFFF7ED), Color(0xFF9A3412))
+    "Belum Dianalisis" -> PciBadgeColors(Color(0xFFF1F5F9), Color(0xFF475569))
     else -> PciBadgeColors(Color(0xFFFEF2F2), Color(0xFF991B1B))
 }
 

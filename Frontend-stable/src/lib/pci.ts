@@ -1,22 +1,34 @@
-const CONDITION_MAP: Record<string, { min: number; max: number; color: string }> = {
-  Baik: { min: 86, max: 100, color: "#22c55e" },
-  "Rusak Ringan": { min: 71, max: 85, color: "#86efac" },
-  "Rusak Sedang": { min: 56, max: 70, color: "#eab308" },
-  "Rusak Berat": { min: 41, max: 55, color: "#f97316" },
-  Kritis: { min: 0, max: 40, color: "#ef4444" },
+const CONDITION_COLORS: Record<string, string> = {
+  Baik: "#22c55e",
+  "Rusak Ringan": "#86efac",
+  "Rusak Sedang": "#eab308",
+  "Rusak Berat": "#f97316",
+  Kritis: "#ef4444",
+  "Belum Dianalisis": "#6b7280",
 };
 
-export function pciColor(score: number): string {
-  const label = pciConditionLabel(score);
-  return CONDITION_MAP[label]?.color ?? "#6b7280";
+export function pciColor(score: number | null | undefined): string {
+  return CONDITION_COLORS[pciConditionLabel(score)] ?? "#6b7280";
 }
 
-export function pciConditionLabel(score: number): string {
-  for (const [label, range] of Object.entries(CONDITION_MAP)) {
-    if (score >= range.min && score <= range.max) {
-      return label;
-    }
-  }
+/**
+ * Label kondisi dari skor PCI.
+ *
+ * Memakai AMBANG BATAS, bukan rentang tertutup (86–100 · 71–85 · 56–70 ·
+ * 41–55 · 0–40). Dengan rentang, skor berdesimal seperti 85,4 tidak masuk
+ * kategori mana pun dan jatuh ke "Kritis" — keluhan nyata: PCI 85,4 tampil
+ * sebagai Kritis.
+ *
+ * Skor kosong TIDAK berarti kritis: laporan yang belum dianalisis AI harus
+ * tampil "Belum Dianalisis", bukan label merah.
+ */
+export function pciConditionLabel(score: number | null | undefined): string {
+  if (score == null || Number.isNaN(Number(score))) return "Belum Dianalisis";
+  const v = Number(score);
+  if (v >= 86) return "Baik";
+  if (v >= 71) return "Rusak Ringan";
+  if (v >= 56) return "Rusak Sedang";
+  if (v >= 41) return "Rusak Berat";
   return "Kritis";
 }
 

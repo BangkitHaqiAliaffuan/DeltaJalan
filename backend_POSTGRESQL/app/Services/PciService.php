@@ -16,12 +16,20 @@ class PciService
 
     private const COVERAGE_MAX = 30;
 
-    private const CONDITION_MAP = [
-        'Baik' => ['min' => 86, 'max' => 100],
-        'Rusak Ringan' => ['min' => 71, 'max' => 85],
-        'Rusak Sedang' => ['min' => 56, 'max' => 70],
-        'Rusak Berat' => ['min' => 41, 'max' => 55],
-        'Kritis' => ['min' => 0, 'max' => 40],
+    /**
+     * Ambang BATAS BAWAH tiap kategori (bukan rentang tertutup).
+     *
+     * Skor PCI punya dua desimal, sehingga rentang tertutup "71–85 / 86–100"
+     * menyisakan celah 85,01–85,99 (juga 70,01–70,99 · 55,01–55,99 ·
+     * 40,01–40,99) yang tidak cocok dengan kategori mana pun dan jatuh ke
+     * fallback "Kritis". Contoh nyata: PCI 85,4 ditampilkan sebagai "Kritis".
+     * Dengan ambang batas, setiap nilai pasti masuk tepat satu kategori.
+     */
+    private const CONDITION_THRESHOLDS = [
+        'Baik' => 86,
+        'Rusak Ringan' => 71,
+        'Rusak Sedang' => 56,
+        'Rusak Berat' => 41,
     ];
 
     private const CONDITION_COLORS = [
@@ -144,8 +152,8 @@ class PciService
 
     public function conditionLabel(float $pci): string
     {
-        foreach (self::CONDITION_MAP as $label => $range) {
-            if ($pci >= $range['min'] && $pci <= $range['max']) {
+        foreach (self::CONDITION_THRESHOLDS as $label => $minimum) {
+            if ($pci >= $minimum) {
                 return $label;
             }
         }
