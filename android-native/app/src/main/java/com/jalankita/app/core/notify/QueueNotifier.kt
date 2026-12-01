@@ -22,6 +22,7 @@ object QueueNotifier {
     const val ID_INSPECTION_UPLOADED = 1003
     const val ID_INSPECTION_FAILED = 1004
     const val ID_QUOTA = 1005
+    const val ID_CAPTCHA = 1006
 
     /** Pengguna menekan notifikasi → aplikasi terbuka dan membuka layar antrean. */
     const val EXTRA_OPEN_QUEUE = "open_queue"
@@ -56,6 +57,17 @@ object QueueNotifier {
             NotificationCompat.PRIORITY_LOW,
         )
         notify(context, ID_QUOTA, builder)
+    }
+
+    /** Banyak kiriman perlu verifikasi keamanan (Simple Captcha) dari pengguna. */
+    fun waitingCaptcha(context: Context, count: Int) {
+        val builder = base(
+            context,
+            "Perlu Verifikasi Singkat",
+            "$count kiriman menunggu verifikasi keamanan. Buka Antrean Kirim untuk menyelesaikannya.",
+            NotificationCompat.PRIORITY_DEFAULT,
+        )
+        notify(context, ID_CAPTCHA, builder)
     }
 
     private fun base(

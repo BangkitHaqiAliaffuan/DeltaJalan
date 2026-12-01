@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.jalankita.app.ui.components.AppIcon
 import com.jalankita.app.ui.components.BrandPrimaryButton
+import com.jalankita.app.ui.components.SimpleCaptchaCard
 import com.jalankita.app.ui.components.safeContentPadding
 import com.jalankita.app.ui.components.rememberCameraCapture
 import com.jalankita.app.ui.rememberGalleryPickerLauncher
@@ -374,6 +375,16 @@ fun InspectionResultScreen(
             onPilih = { vm.kepadatanLaluLintas = if (vm.kepadatanLaluLintas == it) null else it },
         )
 
+            SimpleCaptchaCard(
+                challenge = vm.captcha,
+                answer = vm.captchaAnswer,
+                onAnswerChange = vm::ubahJawabanCaptcha,
+                onReload = vm::muatCaptcha,
+                loading = vm.captchaLoading,
+                error = vm.captchaError,
+                enabled = !vm.loading,
+            )
+
             vm.error?.let {
                 Text(it, color = ErrorRed, fontSize = 13.sp)
             }
@@ -556,6 +567,16 @@ fun DiscoveredReportScreen(
             placeholder = { Text("Deskripsikan kondisi kerusakan jalan yang ditemukan...") },
             modifier = Modifier.fillMaxWidth(),
             minLines = 3,
+        )
+
+        SimpleCaptchaCard(
+            challenge = vm.captcha,
+            answer = vm.captchaAnswer,
+            onAnswerChange = vm::ubahJawabanCaptcha,
+            onReload = vm::muatCaptcha,
+            loading = vm.captchaLoading,
+            error = vm.captchaError,
+            enabled = !vm.loading,
         )
 
         vm.error?.let {

@@ -41,6 +41,7 @@ class ReportUploadWorker(
         var uploaded = 0
         var transient = 0
         val quotaBlockedIds = mutableListOf<String>()
+        val captchaWaitingIds = mutableListOf<String>()
         val failureReasons = mutableListOf<String>()
 
         for (item in pending) {
@@ -66,6 +67,11 @@ class ReportUploadWorker(
                     // Kunci dari antrean: laporan yang gagal terkirim karena
                     // respons hilang akan dianggap sukses oleh server.
                     idempotencyKey = item.idempotencyKey,
+                    // Hanya terisi bila pengguna sudah menjawab captcha di layar
+                    // Antrean Kirim; item tanpa captcha tidak sampai ke sini
+                    // (lihat OutboxRepository.pending).
+                    captchaToken = item.captchaToken,
+                    captchaAnswer = item.captchaAnswer,
                 )
                 when (res) {
                     is DashboardResult.Success -> {
@@ -77,11 +83,12 @@ class ReportUploadWorker(
                         val status = outbox.markFailure(
                             item.id,
                             res.message,
-                            errorCode = null,
+                            errorCode = res.errorCode,
                             quotaBlocked = quota,
                         )
                         when (status) {
                             QueuedSubmission.STATUS_WAITING_QUOTA -> quotaBlockedIds += item.id
+                            QueuedSubmission.STATUS_WAITING_CAPTCHA -> captchaWaitingIds += item.id
                             QueuedSubmission.STATUS_FAILED,
                             QueuedSubmission.STATUS_EXPIRED,
                             -> failureReasons += res.message
@@ -92,10 +99,17 @@ class ReportUploadWorker(
                         }
                     }
                 }
-            } catch (_: WargaSubmitException) {
+            } catch (e: WargaSubmitException) {
                 // 422 validasi (mis. PHOTO_TOO_OLD) — mengulang tidak menolong.
-                outbox.markFailure(item.id, "Laporan ditolak server (data tidak valid).")
-                failureReasons += "laporan ditolak server"
+                // Kecuali captcha: itu bisa diselesaikan pengguna, jadi item
+                // diparkir menunggu verifikasi, bukan dibuang.
+                if (QueuePolicy.isCaptchaError(e.errorCode)) {
+                    outbox.markFailure(item.id, e.displayMessage, errorCode = e.errorCode)
+                    captchaWaitingIds += item.id
+                } else {
+                    outbox.markFailure(item.id, "Laporan ditolak server (data tidak valid).", errorCode = e.errorCode)
+                    failureReasons += "laporan ditolak server"
+                }
             } catch (_: UnauthorizedException) {
                 outbox.markFailure(item.id, "Sesi berakhir, silakan masuk kembali.")
                 failureReasons += "sesi berakhir"
@@ -109,6 +123,7 @@ class ReportUploadWorker(
                 )
                 when (status) {
                     QueuedSubmission.STATUS_WAITING_QUOTA -> quotaBlockedIds += item.id
+                    QueuedSubmission.STATUS_WAITING_CAPTCHA -> captchaWaitingIds += item.id
                     QueuedSubmission.STATUS_FAILED,
                     QueuedSubmission.STATUS_EXPIRED,
                     -> failureReasons += (e.message ?: "gangguan berulang")
@@ -139,6 +154,11 @@ class ReportUploadWorker(
         if (quotaBlockedIds.isNotEmpty()) {
             QueueNotifier.waitingQuota(appContext, quotaBlockedIds.size)
             outbox.scheduleQuotaRetry(QueuePolicy.nextQuotaReset() - System.currentTimeMillis())
+        }
+        if (captchaWaitingIds.isNotEmpty()) {
+            // Bukan kegagalan: pengguna hanya perlu menjawab satu soal singkat
+            // di layar Antrean Kirim.
+            QueueNotifier.waitingCaptcha(appContext, captchaWaitingIds.size)
         }
 
         return if (transient > 0) Result.retry() else Result.success()

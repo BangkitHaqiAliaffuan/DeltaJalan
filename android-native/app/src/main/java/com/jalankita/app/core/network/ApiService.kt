@@ -297,6 +297,9 @@ interface ApiService {
         @Part("kepadatan_lalu_lintas") kepadatanLaluLintas: RequestBody? = null,
         @Part("latitude") latitude: RequestBody? = null,
         @Part("longitude") longitude: RequestBody? = null,
+        /** Simple Captcha: soal + jawaban sekali pakai (server menolak bila kosong). */
+        @Part("captcha_token") captchaToken: RequestBody? = null,
+        @Part("captcha_answer") captchaAnswer: RequestBody? = null,
         @Part photos: List<MultipartBody.Part>,
     ): InspectionResultResponse
 
@@ -310,6 +313,9 @@ interface ApiService {
         @Part("latitude") latitude: RequestBody? = null,
         @Part("longitude") longitude: RequestBody? = null,
         @Part("description") description: RequestBody? = null,
+        /** Simple Captcha: soal + jawaban sekali pakai. */
+        @Part("captcha_token") captchaToken: RequestBody? = null,
+        @Part("captcha_answer") captchaAnswer: RequestBody? = null,
         @Part photo: MultipartBody.Part,
     ): InspectionResultResponse
 
@@ -340,8 +346,9 @@ interface ApiService {
 
     /**
      * POST /api/warga/reports — multipart laporan warga (maks 3 foto).
-     * TANPA captcha_token (server hanya verifikasi bila token dikirim) dan
-     * TANPA field AI (server auto-AI sinkron). Kontrak: store():42-57.
+     * TANPA field AI (server auto-AI sinkron). `captcha_token` +
+     * `captcha_answer` dari Simple Captcha WAJIB (server menolak 422
+     * CAPTCHA_REQUIRED bila kosong). Kontrak: store():42-57.
      */
     @Multipart
     @POST("warga/reports")
@@ -357,8 +364,19 @@ interface ApiService {
         @Part("full_address") fullAddress: RequestBody? = null,
         /** Kunci idempotensi: percobaan ulang tidak membuat laporan ganda. */
         @Part("idempotency_key") idempotencyKey: RequestBody? = null,
+        @Part("captcha_token") captchaToken: RequestBody? = null,
+        @Part("captcha_answer") captchaAnswer: RequestBody? = null,
         @Part images: List<MultipartBody.Part>,
     ): WargaSubmitResponse
+
+    /**
+     * GET /api/captcha/challenge — terbitkan soal Simple Captcha (PNG base64).
+     * Publik: `purpose` = `warga_report` (lapor warga) atau `inspection_submit`
+     * (submit hasil inspeksi / temuan lapangan). Bila request membawa token
+     * Sanctum, challenge diikat ke user tersebut.
+     */
+    @GET("captcha/challenge")
+    suspend fun captchaChallenge(@Query("purpose") purpose: String): CaptchaChallengeResponse
 
     /**
      * GET /api/warga/reports — riwayat sendiri. Filter status istimewa:

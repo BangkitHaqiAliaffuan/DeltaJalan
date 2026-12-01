@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jalankita.app.core.data.CaptchaChallenge
+import com.jalankita.app.core.data.CaptchaRepository
 import com.jalankita.app.core.data.DashboardResult
 import com.jalankita.app.core.data.DiscoveredReportRequest
 import com.jalankita.app.core.data.InspectionRepository
@@ -39,6 +41,7 @@ data class InspectionEvidence(
 class InspectionResultViewModel @Inject constructor(
     private val repository: InspectionRepository,
     private val outbox: OutboxRepository,
+    private val captchaRepo: CaptchaRepository,
 ) : ViewModel() {
     var evidence by mutableStateOf<List<InspectionEvidence>>(emptyList())
         private set
@@ -96,6 +99,48 @@ class InspectionResultViewModel @Inject constructor(
     /** Pemilik draft saat ini (id assignment atau `discovered:<sessionId>`). */
     private var draftOwnerId: String? = null
 
+    // ── Simple Captcha (pengganti reCAPTCHA v3) ───────────────────────────
+    // Satu soal per layar: submit hasil & submit temuan tidak pernah berjalan
+    // bersamaan, dan token memang sekali pakai.
+    var captcha by mutableStateOf<CaptchaChallenge?>(null)
+        private set
+    var captchaAnswer by mutableStateOf("")
+        private set
+    var captchaLoading by mutableStateOf(false)
+        private set
+    var captchaError by mutableStateOf<String?>(null)
+        private set
+
+    init {
+        muatCaptcha()
+    }
+
+    /** Ambil soal baru (dipanggil saat layar dibuka, saat gagal, dan saat muat ulang). */
+    fun muatCaptcha() {
+        captchaAnswer = ""
+        captchaError = null
+        captchaLoading = true
+        viewModelScope.launch {
+            try {
+                captcha = captchaRepo.challenge(CaptchaRepository.PURPOSE_INSPECTION_SUBMIT)
+            } catch (e: Exception) {
+                captcha = null
+                captchaError = e.message ?: "Verifikasi keamanan tidak dapat dimuat."
+            } finally {
+                captchaLoading = false
+            }
+        }
+    }
+
+    fun muatCaptchaBilaPerlu() {
+        if (captcha == null && !captchaLoading) muatCaptcha()
+    }
+
+    fun ubahJawabanCaptcha(nilai: String) {
+        captchaAnswer = nilai
+        captchaError = null
+    }
+
     /**
      * Siapkan draft untuk satu assignment. ViewModel ini activity-scoped dan
      * dipakai bersama form hasil & form temuan, jadi draft WAJIB direset saat
@@ -132,6 +177,7 @@ class InspectionResultViewModel @Inject constructor(
         draftIdempotencyKey = null
         tersimpanOffline = false
         draftOwnerId = null
+        muatCaptcha()
     }
 
     private fun draftKey(): String = draftIdempotencyKey ?: UUID.randomUUID().toString().also { draftIdempotencyKey = it }
@@ -188,6 +234,7 @@ class InspectionResultViewModel @Inject constructor(
             "Tidak dapat terhubung. Temuan disimpan dan akan dikirim otomatis saat online."
         const val MSG_OFFLINE_GAGAL =
             "Tidak dapat terhubung dan antrean offline gagal disimpan. Coba lagi."
+        const val CAPTCHA_WAJIB_PESAN = "Isi hasil verifikasi keamanan terlebih dahulu."
     }
 
     /**
@@ -207,15 +254,19 @@ class InspectionResultViewModel @Inject constructor(
         // menjamin tidak kosong, tapi Draft yang ter-reset alur navigasi bisa lolos
         // dengan evidence kosong → NoSuchElementException (crash, bukan pesan galat).
         if (evidence.isEmpty()) { error = "Foto bukti hilang, silakan pilih ulang."; return }
+        if (!captchaSiap()) { error = CAPTCHA_WAJIB_PESAN; return }
         if (loading) return
         send(assignmentId, sessionId)
     }
 
     fun submitDiscovered(sessionId: String) {
         if (!discoveredValid) { error = "Isi nama jalan, kecamatan, catatan, dan satu foto temuan."; return }
+        if (!captchaSiap()) { error = CAPTCHA_WAJIB_PESAN; return }
         val item = evidence.single()
         loading = true
         error = null
+        val captchaToken = captcha?.token
+        val captchaAnswer = captchaAnswer.trim()
         viewModelScope.launch {
             try {
                 when (val result = repository.createDiscoveredReport(
@@ -228,6 +279,8 @@ class InspectionResultViewModel @Inject constructor(
                         longitude = item.longitude,
                         description = notes.trim(),
                         photo = item.file,
+                        captchaToken = captchaToken,
+                        captchaAnswer = captchaAnswer,
                     ),
                 )) {
                     is DashboardResult.Success -> submitted = result.data
@@ -235,7 +288,11 @@ class InspectionResultViewModel @Inject constructor(
                     // offline. Penolakan 4xx = permanen → tampilkan alasannya,
                     // jangan antrekan (mengulang tidak akan pernah berhasil).
                     is DashboardResult.Error ->
-                        if (result.isNetwork) {
+                        if (result.isCaptcha) {
+                            // Soal sudah terpakai/kedaluwarsa → soal baru + pesan.
+                            muatCaptcha()
+                            captchaError = result.message
+                        } else if (result.isNetwork) {
                             simpanTemuanOffline(sessionId, item, result.message)
                         } else {
                             error = result.message
@@ -248,11 +305,19 @@ class InspectionResultViewModel @Inject constructor(
         }
     }
 
+    /** Captcha wajib siap sebelum submit (soal termuat + jawaban tidak kosong). */
+    private fun captchaSiap(): Boolean {
+        if (captcha == null) muatCaptcha()
+        return captcha != null && captchaAnswer.isNotBlank()
+    }
+
     private fun send(assignmentId: String, sessionId: String?) {
         val files = evidence.map { it.file }
         val first = evidence.first()
         loading = true
         error = null
+        val captchaToken = captcha?.token
+        val captchaAnswer = captchaAnswer.trim()
         viewModelScope.launch {
             val key = draftKey()
             try {
@@ -270,11 +335,17 @@ class InspectionResultViewModel @Inject constructor(
                         latitude = first.latitude,
                         longitude = first.longitude,
                         photos = files,
+                        captchaToken = captchaToken,
+                        captchaAnswer = captchaAnswer,
                     ),
                 )) {
                     is DashboardResult.Success -> submitted = result.data
                     is DashboardResult.Error ->
-                        if (result.isNetwork) {
+                        if (result.isCaptcha) {
+                            // Soal sudah terpakai/kedaluwarsa → soal baru + pesan.
+                            muatCaptcha()
+                            captchaError = result.message
+                        } else if (result.isNetwork) {
                             simpanHasilOffline(assignmentId, sessionId, key, result.message)
                         } else {
                             error = result.message
@@ -329,6 +400,12 @@ class InspectionResultViewModel @Inject constructor(
                     expiresAt = QueuePolicy.expiresAt(
                         QueuedSubmission.KIND_INSPECTION_RESULT, null, now,
                     ),
+                    // Captcha yang tadi dijawab ikut disimpan: bila server belum
+                    // sempat menerimanya, worker masih bisa mengirim tanpa
+                    // mengganggu petugas. Token kedaluwarsa → worker parkir item
+                    // sebagai waiting_captcha (bukan gagal).
+                    captchaToken = captcha?.token,
+                    captchaAnswer = captchaAnswer.trim().ifBlank { null },
                 ),
                 photos = evidence.map { it.file },
             )
@@ -361,6 +438,8 @@ class InspectionResultViewModel @Inject constructor(
                     expiresAt = QueuePolicy.expiresAt(
                         QueuedSubmission.KIND_DISCOVERED_REPORT, null, now,
                     ),
+                    captchaToken = captcha?.token,
+                    captchaAnswer = captchaAnswer.trim().ifBlank { null },
                 ),
                 photos = listOf(item.file),
             )

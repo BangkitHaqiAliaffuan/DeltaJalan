@@ -69,6 +69,7 @@ import com.jalankita.app.ui.components.ErrorBox
 import com.jalankita.app.ui.components.FieldLabel
 import com.jalankita.app.ui.components.InlineLoading
 import com.jalankita.app.ui.components.RoadAutocompleteField
+import com.jalankita.app.ui.components.SimpleCaptchaCard
 import com.jalankita.app.ui.components.SuccessBox
 import com.jalankita.app.ui.components.WarningBox
 import com.jalankita.app.ui.map.PhotoLocationMapCard
@@ -373,6 +374,18 @@ fun WargaLaporScreen(
                     } else {
                         null
                     },
+                )
+            }
+
+            item(key = "captcha") {
+                SimpleCaptchaCard(
+                    challenge = laporVm.captcha,
+                    answer = laporVm.captchaAnswer,
+                    onAnswerChange = laporVm::ubahJawabanCaptcha,
+                    onReload = laporVm::muatCaptcha,
+                    loading = laporVm.captchaLoading,
+                    error = laporVm.captchaError,
+                    enabled = !laporVm.busy,
                 )
             }
 

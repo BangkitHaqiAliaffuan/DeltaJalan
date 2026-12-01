@@ -387,7 +387,13 @@ class AuthRepository @Inject constructor(
             }
             throw e
         }
-        return res.user ?: throw Exception("Gagal memuat profil.")
+        val user = res.user ?: throw Exception("Gagal memuat profil.")
+        // Pemilik sesi dipastikan tersimpan: versi lama hanya menyimpan token,
+        // dan tanpa `user_id` antrean offline tidak bisa dipisahkan per akun.
+        // Setelah aturan fail-closed (temuan audit R2) item tanpa pemilik tidak
+        // akan pernah terkirim, jadi jalur pulih ini wajib ada.
+        runCatching { tokenStore.ensureUserId(user.id.toString()) }
+        return user
     }
 
     suspend fun clearSession() = tokenStore.clear()

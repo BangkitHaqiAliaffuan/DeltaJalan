@@ -145,8 +145,14 @@ class QueuePolicyTest {
             "laporan akun A tidak boleh terkirim memakai sesi akun B",
             QueuePolicy.belongsTo("7", "8"),
         )
-        assertTrue("item lama tanpa pemilik tetap boleh dikirim", QueuePolicy.belongsTo(null, "8"))
-        assertTrue(QueuePolicy.belongsTo("8", null))
+        // Fail-closed (temuan audit R2): `null` bukan lagi izin lewat. Item
+        // tanpa pemilik dicap dulu oleh OutboxRepository.claimUnowned, bukan
+        // dikirim diam-diam memakai token siapa pun yang sedang login.
+        assertFalse("item tanpa pemilik tidak boleh dikirim", QueuePolicy.belongsTo(null, "8"))
+        assertFalse("sesi tanpa user_id tidak boleh mengirim apa pun", QueuePolicy.belongsTo("8", null))
+        assertFalse(QueuePolicy.belongsTo(null, null))
+        assertFalse(QueuePolicy.belongsTo("", "8"))
+        assertFalse(QueuePolicy.belongsTo("8", "  "))
     }
 
     @Test
@@ -154,5 +160,55 @@ class QueuePolicyTest {
         assertTrue(QueuePolicy.MAX_ITEMS in 10..100)
         assertTrue(QueuePolicy.MAX_ATTEMPTS in 3..20)
         assertTrue(QueuePolicy.MAX_OUTBOX_BYTES > 10L * 1024 * 1024)
+    }
+
+    // ── Simple Captcha ──────────────────────────────────────────────────
+
+    @Test
+    fun `error captcha diparkir menunggu verifikasi, bukan gagal`() {
+        listOf(
+            "CAPTCHA_REQUIRED",
+            "CAPTCHA_INVALID",
+            "CAPTCHA_EXPIRED",
+            "CAPTCHA_ATTEMPTS_EXCEEDED",
+        ).forEach { code ->
+            assertTrue("$code harus dikenali", QueuePolicy.isCaptchaError(code))
+            assertEquals(
+                "$code bukan kegagalan permanen",
+                QueuedSubmission.STATUS_WAITING_CAPTCHA,
+                QueuePolicy.statusAfterFailure(item(attempts = 0), code, "verifikasi wajib"),
+            )
+        }
+        assertFalse(QueuePolicy.isCaptchaError("PHOTO_TOO_OLD"))
+        assertFalse(QueuePolicy.isCaptchaError(null))
+    }
+
+    @Test
+    fun `menunggu captcha tidak menghabiskan jatah percobaan`() {
+        // Item dengan percobaan hampir penuh tetap TIDAK boleh dibuang: jawaban
+        // captcha hanya bisa diisi manusia, jadi worker tidak boleh menyerah.
+        val hampirHabis = item(attempts = QueuePolicy.MAX_ATTEMPTS - 1)
+        val status = QueuePolicy.statusAfterFailure(
+            hampirHabis,
+            "CAPTCHA_REQUIRED",
+            "Verifikasi keamanan wajib diisi.",
+        )
+        assertEquals(QueuedSubmission.STATUS_WAITING_CAPTCHA, status)
+        assertFalse("captcha tidak dihitung percobaan", QueuePolicy.countsAsAttempt(status))
+        assertEquals(
+            "status menunggu kuota juga tidak dihitung",
+            false,
+            QueuePolicy.countsAsAttempt(QueuedSubmission.STATUS_WAITING_QUOTA),
+        )
+        assertTrue(QueuePolicy.countsAsAttempt(QueuedSubmission.STATUS_RETRYING))
+    }
+
+    @Test
+    fun `item menunggu captcha bukan item gagal`() {
+        val menunggu = item(status = QueuedSubmission.STATUS_WAITING_CAPTCHA)
+        assertTrue(menunggu.isWaitingCaptcha)
+        assertFalse("masih bisa dilanjutkan pengguna", menunggu.isFailed)
+        assertTrue(menunggu.isActive)
+        assertTrue(menunggu.status in QueuedSubmission.ALL_STATUSES)
     }
 }

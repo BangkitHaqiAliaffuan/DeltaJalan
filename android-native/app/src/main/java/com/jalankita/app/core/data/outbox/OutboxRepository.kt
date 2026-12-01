@@ -53,11 +53,18 @@ class OutboxRepository @Inject constructor(
     @Volatile private var sudahDimuat = false
     val snapshot: StateFlow<List<QueuedSubmission>> = _snapshot.asStateFlow()
 
-    /** Item yang masih boleh dikirim (bukan kedaluwarsa). */
+    /**
+     * Item yang masih boleh dikirim otomatis oleh worker.
+     *
+     * Item berstatus [QueuedSubmission.STATUS_WAITING_CAPTCHA] sengaja
+     * dikecualikan: worker latar tidak bisa membaca gambar soal, jadi percobaan
+     * ulang hanya akan sia-sia. Item itu dikirim lewat layar Antrean Kirim
+     * setelah pengguna menjawab captcha.
+     */
     suspend fun pending(): List<QueuedSubmission> {
         val items = snapshotItems()
         val userId = currentUserId()
-        return items.filter { !it.isFailed && isOwnedBy(it, userId) }
+        return items.filter { !it.isFailed && !it.isWaitingCaptcha && isOwnedBy(it, userId) }
     }
 
     suspend fun pending(kind: String): List<QueuedSubmission> =
@@ -75,9 +82,11 @@ class OutboxRepository @Inject constructor(
             if (loaded.corrupted) {
                 Log.w(tag, "Berkas antrean rusak; ${loaded.items.size} item diselamatkan")
             }
-            val imported = importLegacyIfNeeded(loaded.items, currentUserId())
-            val expired = markExpired(imported, System.currentTimeMillis())
-            if (expired.second || loaded.corrupted) store.save(expired.first)
+            val ownerId = currentUserId()
+            val imported = importLegacyIfNeeded(loaded.items, ownerId)
+            val (claimed, claimedCount) = claimUnowned(imported, ownerId)
+            val expired = markExpired(claimed, System.currentTimeMillis())
+            if (expired.second || loaded.corrupted || claimedCount > 0) store.save(expired.first)
             _snapshot.value = expired.first
             sudahDimuat = true
         }
@@ -102,11 +111,19 @@ class OutboxRepository @Inject constructor(
                     Log.w(tag, "Antrean penuh (${QueuePolicy.MAX_ITEMS} item), kiriman ditolak")
                     return@withLock false
                 }
+                val owner = item.userId ?: currentUserId()
+                if (owner.isNullOrBlank()) {
+                    // Tanpa pemilik, item tidak bisa dipisahkan per akun dan
+                    // akan menggantung selamanya setelah aturan fail-closed
+                    // (temuan audit R2). Tolak di depan, jangan simpan.
+                    Log.w(tag, "Tidak ada sesi aktif; kiriman tidak diantrekan")
+                    return@withLock false
+                }
                 val storedPaths = store.copyPhotos(item.id, photos)
                 val stored = item.copy(
                     // Pemilik dicap di sini supaya antrean satu akun tidak pernah
                     // terkirim memakai sesi akun lain setelah berganti pengguna.
-                    userId = item.userId ?: currentUserId(),
+                    userId = owner,
                     photoPaths = storedPaths,
                     expiresAt = if (item.expiresAt > 0L) item.expiresAt else
                         QueuePolicy.expiresAt(item.kind, item.photoTakenAt, item.createdAt),
@@ -139,7 +156,10 @@ class OutboxRepository @Inject constructor(
         mutex.withLock {
             val items = store.load().items.toMutableList()
             val target = items.firstOrNull { it.id == id }
-            if (target == null) {
+            if (target == null || !isOwnedBy(target, currentUserId())) {
+                if (target != null) {
+                    Log.w(tag, "Abaikan kegagalan item antrean milik akun lain")
+                }
                 _snapshot.value = items
                 return@withLock
             }
@@ -154,6 +174,10 @@ class OutboxRepository @Inject constructor(
                 lastError = message ?: target.lastError,
                 lastErrorCode = errorCode ?: target.lastErrorCode,
                 photoPaths = if (expired) emptyList() else target.photoPaths,
+                // Captcha sudah terpakai: jangan simpan token/jawaban lama,
+                // supaya percobaan berikutnya meminta soal baru.
+                captchaToken = null,
+                captchaAnswer = null,
             )
             for (index in items.indices) if (items[index].id == id) items[index] = updated
             store.save(items)
@@ -170,14 +194,44 @@ class OutboxRepository @Inject constructor(
         items
     }
 
+    /**
+     * Simpan token+jawaban captcha yang baru dijawab pengguna, siap dikirim worker.
+     * Status kembali `pending` supaya worker mengambilnya di putaran berikutnya.
+     */
+    suspend fun setPendingCaptcha(id: String, token: String, answer: String) = mutate(id) { items, target ->
+        for (index in items.indices) {
+            val item = items[index]
+            if (item.id == id) {
+                items[index] = item.copy(
+                    status = QueuedSubmission.STATUS_PENDING,
+                    attempts = 0,
+                    captchaToken = token,
+                    captchaAnswer = answer,
+                    lastError = null,
+                    lastErrorCode = null,
+                )
+            }
+        }
+        items
+    }
+
     /** Coba kirim sekarang: bersihkan status gagal lalu jalankan worker. */
     suspend fun retryNow(id: String? = null) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val items = store.load().items.toMutableList()
+            val ownerId = currentUserId()
             for (index in items.indices) {
                 val item = items[index]
-                val matches = id == null || item.id == id
-                if (matches && item.status != QueuedSubmission.STATUS_EXPIRED) {
+                // `id == null` berarti "kirim semua", tetapi tetap hanya milik
+                // sesi aktif — jangan menyentuh antrean akun lain (temuan R1).
+                val matches = (id == null || item.id == id) && isOwnedBy(item, ownerId)
+                // Item yang menunggu captcha dilewati: worker tidak bisa membaca
+                // gambar soal, jadi mengembalikannya ke `pending` hanya membuat
+                // percobaan sia-sia. Pengguna menyelesaikannya lewat layar
+                // Antrean Kirim (QueueViewModel.kirimDenganCaptcha).
+                if (matches && item.status != QueuedSubmission.STATUS_EXPIRED &&
+                    item.status != QueuedSubmission.STATUS_WAITING_CAPTCHA
+                ) {
                     items[index] = item.copy(
                         status = QueuedSubmission.STATUS_PENDING,
                         attempts = 0,
@@ -258,7 +312,12 @@ class OutboxRepository @Inject constructor(
         mutex.withLock {
             val current = store.load().items.toMutableList()
             val target = current.firstOrNull { it.id == id }
-            if (target == null) {
+            if (target == null || !isOwnedBy(target, currentUserId())) {
+                if (target != null) {
+                    // UI bisa menampilkan item milik akun lain saat sesi berganti;
+                    // jangan pernah menghapus/mengubahnya dari sesi ini (R1).
+                    Log.w(tag, "Abaikan perubahan item antrean milik akun lain")
+                }
                 _snapshot.value = current
                 return@withLock
             }
@@ -267,6 +326,36 @@ class OutboxRepository @Inject constructor(
             _snapshot.value = next
         }
         Unit
+    }
+
+    /**
+     * Cap item lama tanpa pemilik ke sesi aktif (temuan audit R2).
+     *
+     * Versi aplikasi sebelum pemilik antrean dicatat menulis item dengan
+     * `userId = null`. Karena [QueuePolicy.belongsTo] kini fail-closed, item
+     * seperti itu tidak akan pernah terkirim dan tidak bisa dibatalkan
+     * pengguna. Dicap sekali saat antrean dibaca supaya kiriman yang belum
+     * terkirim tidak hilang setelah pembaruan — dan statusnya menjadi pasti,
+     * bukan "milik siapa saja yang sedang login".
+     */
+    private fun claimUnowned(
+        items: List<QueuedSubmission>,
+        ownerId: String?,
+    ): Pair<List<QueuedSubmission>, Int> {
+        if (ownerId.isNullOrBlank()) return items to 0
+        var claimed = 0
+        val next = items.map { item ->
+            if (item.userId.isNullOrBlank()) {
+                claimed++
+                item.copy(userId = ownerId)
+            } else {
+                item
+            }
+        }
+        if (claimed > 0) {
+            Log.i(tag, "$claimed item antrean lama dicap ke pemilik sesi aktif")
+        }
+        return next to claimed
     }
 
     private fun isOwnedBy(item: QueuedSubmission, userId: String?): Boolean =

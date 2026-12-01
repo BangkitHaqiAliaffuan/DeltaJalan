@@ -39,6 +39,18 @@ class TokenStore @Inject constructor(
         }
     }
 
+    /**
+     * Simpan pemilik sesi bila belum ada — jalan pembaruan dari versi yang
+     * hanya menyimpan token. Tidak pernah menimpa pemilik lain dan tidak mencap
+     * apa pun bila token sudah tidak ada (sesi sudah berakhir).
+     */
+    suspend fun ensureUserId(userId: String) {
+        dataStore.edit { prefs ->
+            if (prefs[KEY_TOKEN].isNullOrBlank()) return@edit
+            if (prefs[KEY_USER_ID].isNullOrBlank()) prefs[KEY_USER_ID] = userId
+        }
+    }
+
     companion object {
         private val KEY_TOKEN = stringPreferencesKey("sanctum_token")
         private val KEY_USER_ID = stringPreferencesKey("user_id")

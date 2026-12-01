@@ -57,6 +57,11 @@ data class QueuedSubmission(
     // ── Koordinat ────────────────────────────────────────────────────────
     val latitude: Double? = null,
     val longitude: Double? = null,
+
+    // ── Simple Captcha ───────────────────────────────────────────────────
+    /** Soal yang baru dijawab pengguna. Sekali pakai — dihapus setelah dikirim. */
+    val captchaToken: String? = null,
+    val captchaAnswer: String? = null,
 ) {
     val isWargaReport: Boolean get() = kind == KIND_WARGA_REPORT
     val isInspectionResult: Boolean get() = kind == KIND_INSPECTION_RESULT
@@ -67,6 +72,14 @@ data class QueuedSubmission(
 
     /** Kiriman yang gagal permanen tetapi datanya masih disimpan untuk pengguna. */
     val isFailed: Boolean get() = status == STATUS_FAILED || status == STATUS_EXPIRED
+
+    /**
+     * Menunggu pengguna menjawab captcha singkat.
+     *
+     * Kiriman seperti ini TIDAK boleh dicoba ulang otomatis oleh worker:
+     * jawabannya hanya bisa diketik manusia di layar Antrean Kirim.
+     */
+    val isWaitingCaptcha: Boolean get() = status == STATUS_WAITING_CAPTCHA
 
     /** Sisa waktu sebelum kedaluwarsa (milidetik, boleh negatif). */
     fun remainingMillis(now: Long = System.currentTimeMillis()): Long = expiresAt - now
@@ -79,13 +92,20 @@ data class QueuedSubmission(
         const val STATUS_PENDING = "pending"
         const val STATUS_RETRYING = "retrying"
         const val STATUS_WAITING_QUOTA = "waiting_quota"
+
+        /**
+         * Menunggu verifikasi keamanan (Simple Captcha) dari pengguna.
+         * Tidak dihitung sebagai percobaan gagal: jawabannya hanya bisa diisi
+         * manusia, dan worker tidak punya cara membaca gambar soal.
+         */
+        const val STATUS_WAITING_CAPTCHA = "waiting_captcha"
         const val STATUS_FAILED = "failed"
         const val STATUS_EXPIRED = "expired"
 
         val ALL_KINDS = setOf(KIND_WARGA_REPORT, KIND_INSPECTION_RESULT, KIND_DISCOVERED_REPORT)
         val ALL_STATUSES = setOf(
             STATUS_PENDING, STATUS_RETRYING, STATUS_WAITING_QUOTA,
-            STATUS_FAILED, STATUS_EXPIRED,
+            STATUS_WAITING_CAPTCHA, STATUS_FAILED, STATUS_EXPIRED,
         )
     }
 }

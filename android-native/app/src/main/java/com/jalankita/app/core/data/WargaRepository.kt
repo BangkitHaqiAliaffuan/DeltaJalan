@@ -114,7 +114,9 @@ class WargaRepository @Inject constructor(
 
     /**
      * POST /api/warga/reports — multipart maks 3 foto.
-     * TANPA captcha_token dan TANPA field AI (server auto-AI).
+     * TANPA field AI (server auto-AI). `captchaToken` + `captchaAnswer` berasal
+     * dari Simple Captcha dan WAJIB: server menolak 422 `CAPTCHA_REQUIRED`
+     * tanpa keduanya.
      * @throws WargaSubmitException bila 4xx validasi (bawa error_code + existing_report).
      * @throws UnauthorizedException bila 401 (sesi mati).
      * @throws IOException bila 408/429/5xx — kegagalan sementara, aman di-retry.
@@ -132,6 +134,10 @@ class WargaRepository @Inject constructor(
         imageFiles: List<File>,
         /** Kunci idempotensi per draft. Retry dengan kunci sama tidak menduplikasi. */
         idempotencyKey: String? = null,
+        /** Token challenge Simple Captcha (sekali pakai). */
+        captchaToken: String? = null,
+        /** Jawaban yang diketik pengguna untuk [captchaToken]. */
+        captchaAnswer: String? = null,
     ): DashboardResult<WargaSubmitData> {
         return try {
             val res = api.wargaSubmit(
@@ -145,6 +151,8 @@ class WargaRepository @Inject constructor(
                 kerusakanLebar = lebar?.toString()?.toRequestBody(textMedia),
                 fullAddress = fullAddress?.takeIf { it.isNotBlank() }?.toRequestBody(textMedia),
                 idempotencyKey = idempotencyKey?.takeIf { it.isNotBlank() }?.toRequestBody(textMedia),
+                captchaToken = captchaToken?.takeIf { it.isNotBlank() }?.toRequestBody(textMedia),
+                captchaAnswer = captchaAnswer?.takeIf { it.isNotBlank() }?.toRequestBody(textMedia),
                 images = imageFiles.mapIndexed { i, f ->
                     MultipartBody.Part.createFormData(
                         "images[$i]", f.name,

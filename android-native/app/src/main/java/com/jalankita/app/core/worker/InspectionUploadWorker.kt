@@ -41,6 +41,7 @@ class InspectionUploadWorker(
         var uploaded = 0
         var transient = 0
         var quotaBlocked = 0
+        var captchaBlocked = 0
         val failureReasons = mutableListOf<String>()
 
         for (item in pending) {
@@ -68,6 +69,8 @@ class InspectionUploadWorker(
                             longitude = item.longitude,
                             description = item.notes,
                             photo = files.first(),
+                            captchaToken = item.captchaToken,
+                            captchaAnswer = item.captchaAnswer,
                         ),
                     )
                 } else {
@@ -85,6 +88,8 @@ class InspectionUploadWorker(
                             latitude = item.latitude,
                             longitude = item.longitude,
                             photos = files,
+                            captchaToken = item.captchaToken,
+                            captchaAnswer = item.captchaAnswer,
                         ),
                     )
                 }
@@ -122,10 +127,14 @@ class InspectionUploadWorker(
                     val status = outbox.markFailure(
                         item.id,
                         result.message,
+                        errorCode = result.errorCode,
                         quotaBlocked = QueuePolicy.isQuotaError(null, result.message),
                     )
                     when (status) {
                         QueuedSubmission.STATUS_WAITING_QUOTA -> quotaBlocked++
+                        // Bukan gagal: pengguna perlu menjawab captcha di layar
+                        // Antrean Kirim (worker tidak bisa membaca gambar soal).
+                        QueuedSubmission.STATUS_WAITING_CAPTCHA -> captchaBlocked++
                         QueuedSubmission.STATUS_FAILED,
                         QueuedSubmission.STATUS_EXPIRED,
                         -> failureReasons += result.message
@@ -157,6 +166,9 @@ class InspectionUploadWorker(
         if (quotaBlocked > 0) {
             QueueNotifier.waitingQuota(appContext, quotaBlocked)
             outbox.scheduleQuotaRetry(QueuePolicy.nextQuotaReset() - System.currentTimeMillis())
+        }
+        if (captchaBlocked > 0) {
+            QueueNotifier.waitingCaptcha(appContext, captchaBlocked)
         }
 
         return if (transient > 0) Result.retry() else Result.success()

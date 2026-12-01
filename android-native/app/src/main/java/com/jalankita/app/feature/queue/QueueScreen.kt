@@ -42,6 +42,7 @@ import com.jalankita.app.core.data.outbox.QueuedSubmission
 import com.jalankita.app.ui.components.AppIcon
 import com.jalankita.app.ui.components.InsetSafe
 import com.jalankita.app.ui.components.JkDialog
+import com.jalankita.app.ui.components.SimpleCaptchaCard
 import com.jalankita.app.ui.components.safeContentPadding
 import com.jalankita.app.ui.theme.BorderInput
 import com.jalankita.app.ui.theme.BrandBlue
@@ -132,6 +133,8 @@ fun QueueScreen(
                 items(menunggu, key = { "m-${it.id}" }) { item ->
                     KartuAntrean(
                         item = item,
+                        perluCaptcha = vm.perluCaptcha(item),
+                        onVerifikasi = { vm.bukaCaptcha(item) },
                         onKirim = { vm.kirimUlang(item.id) },
                         onBatalkan = { akanDihapus = item },
                     )
@@ -143,6 +146,8 @@ fun QueueScreen(
                 items(gagal, key = { "g-${it.id}" }) { item ->
                     KartuAntrean(
                         item = item,
+                        perluCaptcha = vm.perluCaptcha(item),
+                        onVerifikasi = { vm.bukaCaptcha(item) },
                         onKirim = { vm.kirimUlang(item.id) },
                         onBatalkan = { akanDihapus = item },
                     )
@@ -175,6 +180,33 @@ fun QueueScreen(
             secondaryLabel = "Tidak",
             primaryColor = ErrorRed,
         )
+    }
+
+    // Dialog verifikasi keamanan: satu soal per kiriman (token sekali pakai).
+    vm.captchaItem?.let { item ->
+        JkDialog(
+            title = "Verifikasi & Kirim",
+            onDismissRequest = vm::tutupCaptcha,
+            primaryLabel = if (vm.captchaSending) "Mengirim…" else "Kirim Sekarang",
+            onPrimary = { if (!vm.captchaSending) vm.kirimDenganCaptcha() },
+            secondaryLabel = "Batal",
+            primaryEnabled = !vm.captchaSending &&
+                vm.captchaChallenge != null &&
+                vm.captchaAnswer.isNotBlank(),
+            subtitle = "${QueueFormat.jenis(item)} · " +
+                (item.roadName?.takeIf { it.isNotBlank() } ?: "lokasi laporan") +
+                "\nJawab soal di bawah agar kiriman ini bisa dikirim.",
+        ) {
+            SimpleCaptchaCard(
+                challenge = vm.captchaChallenge,
+                answer = vm.captchaAnswer,
+                onAnswerChange = vm::ubahJawabanCaptcha,
+                onReload = vm::muatCaptcha,
+                loading = vm.captchaLoading,
+                error = vm.captchaError,
+                enabled = !vm.captchaSending,
+            )
+        }
     }
 }
 
@@ -284,6 +316,8 @@ private fun KartuAntrean(
     item: QueuedSubmission,
     onKirim: () -> Unit,
     onBatalkan: () -> Unit,
+    perluCaptcha: Boolean = false,
+    onVerifikasi: () -> Unit = onKirim,
 ) {
     val foto = item.photoPaths.firstOrNull()?.let(::File)?.takeIf { it.exists() }
     Column(
@@ -325,6 +359,19 @@ private fun KartuAntrean(
                             .background(InfoBg)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
+                    if (item.isWaitingCaptcha) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "Perlu verifikasi",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = InfoBlue,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(InfoBg)
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
                     if (item.isFailed) {
                         Spacer(Modifier.width(6.dp))
                         Text(
@@ -353,7 +400,11 @@ private fun KartuAntrean(
                     Text(lokasi, fontSize = 12.sp, color = TextMuted, maxLines = 1)
                 }
                 Text(
-                    "Percobaan ${item.attempts}/${QueuePolicy.MAX_ATTEMPTS} · foto ${QueuePolicy.remainingLabel(item.remainingMillis())}",
+                    if (item.status == QueuedSubmission.STATUS_WAITING_CAPTCHA) {
+                        "Menunggu verifikasi keamanan · foto ${QueuePolicy.remainingLabel(item.remainingMillis())}"
+                    } else {
+                        "Percobaan ${item.attempts}/${QueuePolicy.MAX_ATTEMPTS} · foto ${QueuePolicy.remainingLabel(item.remainingMillis())}"
+                    },
                     fontSize = 12.sp,
                     color = TextHint,
                     maxLines = 1,
@@ -396,12 +447,25 @@ private fun KartuAntrean(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (item.status != QueuedSubmission.STATUS_EXPIRED) {
                 Tombol(
-                    teks = if (item.isFailed) "Kirim ulang" else "Kirim sekarang",
+                    teks = when {
+                        perluCaptcha -> "Verifikasi & kirim"
+                        item.isFailed -> "Kirim ulang"
+                        else -> "Kirim sekarang"
+                    },
                     utama = true,
-                    onClick = onKirim,
+                    onClick = if (perluCaptcha) onVerifikasi else onKirim,
                 )
             }
             Tombol(teks = "Hapus", utama = false, onClick = onBatalkan)
+        }
+
+        if (item.status == QueuedSubmission.STATUS_WAITING_CAPTCHA) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Menunggu verifikasi keamanan. Ketuk \"Verifikasi & kirim\" untuk menjawab satu soal singkat.",
+                fontSize = 12.sp,
+                color = InfoBlue,
+            )
         }
 
         if (item.status == QueuedSubmission.STATUS_WAITING_QUOTA) {

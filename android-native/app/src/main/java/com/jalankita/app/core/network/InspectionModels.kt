@@ -27,7 +27,16 @@ data class InspectionSessionResponse(val data: InspectionSessionDto? = null)
 data class InspectionAssignmentActionResponse(val data: InspectionAssignmentDto? = null)
 
 @JsonClass(generateAdapter = true)
-data class InspectionResultResponse(val data: InspectionResultDto? = null)
+data class InspectionResultResponse(
+    val data: InspectionResultDto? = null,
+    val success: Boolean = true,
+    val message: String? = null,
+    /**
+     * `error_code` server (mis. `CAPTCHA_REQUIRED`, `CAPTCHA_INVALID`,
+     * `CAPTCHA_EXPIRED`). Null = respons sukses atau server tidak mengirimnya.
+     */
+    @Json(name = "error_code") val errorCode: String? = null,
+)
 
 @JsonClass(generateAdapter = true)
 data class InspectionPendingResponse(val data: InspectionResultPage? = null)
@@ -273,4 +282,5 @@ data class InspectionPhotoDto(
 data class InspectionErrorResponse(
     val message: String? = null,
     val errors: Map<String, List<String>>? = null,
+    @Json(name = "error_code") val errorCode: String? = null,
 )

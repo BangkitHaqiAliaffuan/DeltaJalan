@@ -37,6 +37,23 @@ object QueuePolicy {
         "IP_LIMIT_EXCEEDED",
     )
 
+    /**
+     * Kode server yang berarti "jawab captcha dulu", bukan gagal.
+     *
+     * Worker latar tidak bisa membaca gambar soal, jadi item diparkir di
+     * [QueuedSubmission.STATUS_WAITING_CAPTCHA] sampai pengguna menjawabnya di
+     * layar Antrean Kirim. Tidak dihitung sebagai percobaan — kalau dihitung,
+     * kiriman offline yang sah akan dibuang setelah 8 percobaan.
+     */
+    val CAPTCHA_ERROR_CODES = setOf(
+        "CAPTCHA_REQUIRED",
+        "CAPTCHA_INVALID",
+        "CAPTCHA_EXPIRED",
+        "CAPTCHA_ATTEMPTS_EXCEEDED",
+    )
+
+    fun isCaptchaError(code: String?): Boolean = code != null && code in CAPTCHA_ERROR_CODES
+
     fun maxAgeDays(kind: String): Int = when (kind) {
         QueuedSubmission.KIND_WARGA_REPORT -> WARGA_MAX_AGE_DAYS
         else -> INSPECTION_MAX_AGE_DAYS
@@ -67,10 +84,12 @@ object QueuePolicy {
     /**
      * Status setelah satu kegagalan.
      *
-     * Urutan penting: kuota → kedaluwarsa → batas percobaan → ulangi.
-     * Kalau kuota tidak dipisahkan, 8 percobaan (±2 jam dengan backoff
-     * eksponensial) menghabiskan jatah dan item dibuang padahal besok
-     * pagi pasti berhasil.
+     * Urutan penting: captcha → kuota → kedaluwarsa → batas percobaan → ulangi.
+     * Captcha didahulukan karena worker tidak mungkin menyelesaikannya sendiri;
+     * item harus berhenti dicoba dan menunggu pengguna, bukan menghabiskan jatah
+     * percobaan. Kalau kuota tidak dipisahkan, 8 percobaan (±2 jam dengan backoff
+     * eksponensial) menghabiskan jatah dan item dibuang padahal besok pagi pasti
+     * berhasil.
      */
     fun statusAfterFailure(
         item: QueuedSubmission,
@@ -79,15 +98,17 @@ object QueuePolicy {
         now: Long = System.currentTimeMillis(),
         quotaBlocked: Boolean = false,
     ): String = when {
+        isCaptchaError(errorCode) -> QueuedSubmission.STATUS_WAITING_CAPTCHA
         quotaBlocked || isQuotaError(errorCode, message) -> QueuedSubmission.STATUS_WAITING_QUOTA
         isExpired(item, now) -> QueuedSubmission.STATUS_EXPIRED
         item.attempts + 1 >= MAX_ATTEMPTS -> QueuedSubmission.STATUS_FAILED
         else -> QueuedSubmission.STATUS_RETRYING
     }
 
-    /** Percobaan ini dihitung ke [MAX_ATTEMPTS]? Kuota tidak dihitung. */
+    /** Percobaan ini dihitung ke [MAX_ATTEMPTS]? Kuota & captcha tidak dihitung. */
     fun countsAsAttempt(status: String): Boolean =
-        status != QueuedSubmission.STATUS_WAITING_QUOTA
+        status != QueuedSubmission.STATUS_WAITING_QUOTA &&
+            status != QueuedSubmission.STATUS_WAITING_CAPTCHA
 
     /**
      * Tengah malam WIB berikutnya — saat kuota harian server direset.
@@ -114,14 +135,18 @@ object QueuePolicy {
     /**
      * Apakah item boleh dikirim oleh sesi yang sedang aktif.
      *
-     * Item tanpa pemilik (impor dari versi lama, atau dibuat sebelum sesi
-     * aktif) tetap boleh dikirim agar kiriman pengguna tidak menggantung.
-     * Item milik akun lain **tidak boleh**: server memakai `user_id` dari sesi
-     * berjalan, jadi mengirimnya akan mencatat laporan orang lain atas nama
-     * akun ini.
+     * **Fail-closed** (temuan audit R2): item tanpa pemilik atau sesi tanpa
+     * `user_id` dianggap BUKAN milik siapa pun. Sebelumnya `null` di kedua sisi
+     * mengembalikan `true`, sehingga item lama tanpa pemilik diunggah memakai
+     * token akun yang kebetulan sedang login — laporan orang lain tercatat atas
+     * nama akun itu.
+     *
+     * Item lama benar-benar tanpa pemilik tidak dibiarkan menggantung: saat
+     * antrean dibaca, [OutboxRepository] mencapnya ke pemilik sesi aktif satu
+     * kali (lihat `claimUnowned`) sehingga statusnya menjadi pasti.
      */
     fun belongsTo(itemUserId: String?, currentUserId: String?): Boolean {
-        if (itemUserId == null || currentUserId == null) return true
+        if (itemUserId.isNullOrBlank() || currentUserId.isNullOrBlank()) return false
         return itemUserId == currentUserId
     }
 

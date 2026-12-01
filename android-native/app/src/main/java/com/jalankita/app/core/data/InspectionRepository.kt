@@ -52,12 +52,12 @@ class InspectionRepository @Inject constructor(
 
     suspend fun submitResult(id: String, request: InspectionSubmitRequest): DashboardResult<InspectionResultDto> = runInspection {
         require(request.photos.isNotEmpty()) { "Pilih minimal 1 foto inspeksi." }
-        api.submitInspection(id, request.idempotencyKey.toRequestBody(textMedia), request.condition?.toRequestBody(textMedia), request.notes?.toRequestBody(textMedia), request.kerusakanPanjang?.toPlainBody(), request.kerusakanLebar?.toPlainBody(), request.kerusakanKedalaman?.toPlainBody(), request.jenisPerkerasan?.toRequestBody(textMedia), request.kepadatanLaluLintas?.toRequestBody(textMedia), request.latitude?.toString()?.toRequestBody(textMedia), request.longitude?.toString()?.toRequestBody(textMedia), request.photos.map { it.asPart("photos[]") }).data
+        api.submitInspection(id, request.idempotencyKey.toRequestBody(textMedia), request.condition?.toRequestBody(textMedia), request.notes?.toRequestBody(textMedia), request.kerusakanPanjang?.toPlainBody(), request.kerusakanLebar?.toPlainBody(), request.kerusakanKedalaman?.toPlainBody(), request.jenisPerkerasan?.toRequestBody(textMedia), request.kepadatanLaluLintas?.toRequestBody(textMedia), request.latitude?.toString()?.toRequestBody(textMedia), request.longitude?.toString()?.toRequestBody(textMedia), request.captchaToken?.toRequestBody(textMedia), request.captchaAnswer?.toRequestBody(textMedia), request.photos.map { it.asPart("photos[]") }).data
             ?: throw Exception("Hasil inspeksi tidak tersedia.")
     }
 
     suspend fun createDiscoveredReport(sessionId: String, request: DiscoveredReportRequest): DashboardResult<InspectionResultDto> = runInspection {
-        api.submitDiscoveredInspection(sessionId, request.idempotencyKey.toRequestBody(textMedia), request.roadName.toRequestBody(textMedia), request.district.toRequestBody(textMedia), request.latitude?.toString()?.toRequestBody(textMedia), request.longitude?.toString()?.toRequestBody(textMedia), request.description?.toRequestBody(textMedia), request.photo.asPart("photo")).data
+        api.submitDiscoveredInspection(sessionId, request.idempotencyKey.toRequestBody(textMedia), request.roadName.toRequestBody(textMedia), request.district.toRequestBody(textMedia), request.latitude?.toString()?.toRequestBody(textMedia), request.longitude?.toString()?.toRequestBody(textMedia), request.description?.toRequestBody(textMedia), request.captchaToken?.toRequestBody(textMedia), request.captchaAnswer?.toRequestBody(textMedia), request.photo.asPart("photo")).data
             ?: throw Exception("Hasil temuan inspeksi tidak tersedia.")
     }
 
@@ -116,7 +116,8 @@ class InspectionRepository @Inject constructor(
         throw e
     } catch (e: HttpException) {
         if (e.code() == 401) throw UnauthorizedException()
-        DashboardResult.Error(errorMessage(e), code = e.code())
+        val parsed = parseError(e)
+        DashboardResult.Error(parsed.first, code = e.code(), errorCode = parsed.second)
     } catch (e: UnauthorizedException) {
         throw e
     } catch (e: Exception) {
@@ -126,13 +127,19 @@ class InspectionRepository @Inject constructor(
         )
     }
 
-    private fun errorMessage(e: HttpException): String {
+    /** Satu parse body error → (pesan tampil, `error_code`). Body hanya bisa dibaca sekali. */
+    private fun parseError(e: HttpException): Pair<String, String?> {
         val fallback = "Terjadi kesalahan (${e.code()})."
         return try {
             val body = e.response()?.errorBody()?.string().orEmpty()
             val parsed = moshi.adapter(InspectionErrorResponse::class.java).fromJson(body)
-            parsed?.errors?.values?.flatten()?.firstOrNull() ?: parsed?.message?.takeIf { it.isNotBlank() } ?: fallback
-        } catch (_: Exception) { fallback }
+            val message = parsed?.errors?.values?.flatten()?.firstOrNull()
+                ?: parsed?.message?.takeIf { it.isNotBlank() }
+                ?: fallback
+            message to parsed?.errorCode
+        } catch (_: Exception) {
+            fallback to null
+        }
     }
 }
 
@@ -152,6 +159,9 @@ data class InspectionSubmitRequest(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val photos: List<File>,
+    /** Simple Captcha (soal + jawaban sekali pakai). */
+    val captchaToken: String? = null,
+    val captchaAnswer: String? = null,
 )
 
 data class DiscoveredReportRequest(
@@ -162,4 +172,7 @@ data class DiscoveredReportRequest(
     val longitude: Double? = null,
     val description: String? = null,
     val photo: File,
+    /** Simple Captcha (soal + jawaban sekali pakai). */
+    val captchaToken: String? = null,
+    val captchaAnswer: String? = null,
 )

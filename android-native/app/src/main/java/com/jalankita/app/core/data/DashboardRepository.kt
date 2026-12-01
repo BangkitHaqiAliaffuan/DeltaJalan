@@ -175,11 +175,24 @@ sealed interface DashboardResult<out T> {
         val message: String,
         val code: Int? = null,
         val kind: ErrorKind = if (code == null) ErrorKind.NETWORK else classifyStatus(code),
+        /**
+         * `error_code` dari body server (mis. `CAPTCHA_REQUIRED`, `PHOTO_TOO_OLD`).
+         * Dipakai antrean offline untuk membedakan "soal captcha perlu dijawab"
+         * dari penolakan permanen biasa. Null bila server tidak mengirimnya.
+         */
+        val errorCode: String? = null,
     ) : DashboardResult<Nothing> {
         /** Gangguan sementara — layak disimpan ke antrean offline & dicoba ulang. */
         val isNetwork: Boolean get() = kind == ErrorKind.NETWORK
 
         /** Ditolak server (4xx) — mengulang tidak akan pernah berhasil. */
         val isPermanent: Boolean get() = kind == ErrorKind.SERVER
+
+        /** Penolakan karena captcha: bisa diselesaikan pengguna, bukan gagal. */
+        val isCaptcha: Boolean
+            get() = errorCode in setOf(
+                "CAPTCHA_REQUIRED", "CAPTCHA_INVALID",
+                "CAPTCHA_EXPIRED", "CAPTCHA_ATTEMPTS_EXCEEDED",
+            )
     }
 }

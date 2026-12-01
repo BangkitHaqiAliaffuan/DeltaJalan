@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jalankita.app.core.data.CaptchaChallenge
+import com.jalankita.app.core.data.CaptchaRepository
 import com.jalankita.app.core.data.DashboardResult
 import com.jalankita.app.core.data.ErrorKind
 import com.jalankita.app.core.data.classifyFailure
@@ -55,8 +57,10 @@ data class WargaPhoto(
 /**
  * Alur lapor warga — replikasi warga/lapor.tsx (mode disederhanakan):
  * multi-foto (maks 3) → validasi EXIF 7 hari + GPS Sidoarjo per foto →
- * form → POST /warga/reports. TANPA langkah /analyze (server auto-AI)
- * dan TANPA captcha_token (server hanya verifikasi bila token dikirim).
+ * form → POST /warga/reports. Server auto-AI, jadi tidak ada langkah /analyze.
+ *
+ * Captcha: Simple Captcha mandiri (`GET /captcha/challenge`) wajib dijawab
+ * sebelum submit — soal berupa PNG, token berlaku sekali pakai.
  */
 @HiltViewModel
 class WargaLaporViewModel @Inject constructor(
@@ -65,6 +69,7 @@ class WargaLaporViewModel @Inject constructor(
     private val dupRepo: DuplicateRepository,
     private val roadRepo: RoadSearchRepository,
     private val outbox: OutboxRepository,
+    private val captchaRepo: CaptchaRepository,
 ) : ViewModel() {
 
     var photos by mutableStateOf<List<WargaPhoto>>(emptyList())
@@ -129,6 +134,45 @@ class WargaLaporViewModel @Inject constructor(
      * membuat duplikat atau ditolak `DUPLICATE_IMAGE`.
      */
     private var draftIdempotencyKey: String = UUID.randomUUID().toString()
+
+    // ── Simple Captcha (pengganti reCAPTCHA v3) ─────────────────────────────
+    /** Soal aktif; null berarti belum termuat / gagal dimuat. */
+    var captcha by mutableStateOf<CaptchaChallenge?>(null)
+        private set
+    var captchaAnswer by mutableStateOf("")
+        private set
+    var captchaLoading by mutableStateOf(false)
+        private set
+    var captchaError by mutableStateOf<String?>(null)
+        private set
+    private var captchaJob: Job? = null
+
+    init {
+        muatCaptcha()
+    }
+
+    /** Ambil soal baru. Token lama tidak bisa dipakai ulang (single-use). */
+    fun muatCaptcha() {
+        captchaJob?.cancel()
+        captchaAnswer = ""
+        captchaError = null
+        captchaJob = viewModelScope.launch {
+            captchaLoading = true
+            try {
+                captcha = captchaRepo.challenge(CaptchaRepository.PURPOSE_WARGA_REPORT)
+            } catch (e: Exception) {
+                captcha = null
+                captchaError = e.message ?: "Verifikasi keamanan tidak dapat dimuat."
+            } finally {
+                captchaLoading = false
+            }
+        }
+    }
+
+    fun ubahJawabanCaptcha(nilai: String) {
+        captchaAnswer = nilai
+        captchaError = null
+    }
     var roadSuggestions by mutableStateOf<List<RoadSuggestion>>(emptyList())
         private set
     var roadSearchLoading by mutableStateOf(false)
@@ -374,6 +418,11 @@ class WargaLaporViewModel @Inject constructor(
             error = "Koordinat GPS tidak tersedia. Ambil foto dengan GPS aktif."
             return
         }
+        val tokenCaptcha = captcha?.token
+        if (tokenCaptcha.isNullOrBlank() || captchaAnswer.isBlank()) {
+            error = "Isi hasil verifikasi keamanan terlebih dahulu."
+            return
+        }
         viewModelScope.launch {
             busy = true
             error = null
@@ -390,6 +439,8 @@ class WargaLaporViewModel @Inject constructor(
                     fullAddress = fullAddress,
                     imageFiles = photos.map { it.file },
                     idempotencyKey = draftIdempotencyKey,
+                    captchaToken = tokenCaptcha,
+                    captchaAnswer = captchaAnswer.trim(),
                 )) {
                     is DashboardResult.Success -> {
                         savedReport = res.data
@@ -412,7 +463,14 @@ class WargaLaporViewModel @Inject constructor(
                     }
                 }
             } catch (e: WargaSubmitException) {
-                error = e.displayMessage
+                if (CaptchaRepository.isCaptchaError(e.errorCode)) {
+                    // Soal sudah terpakai/kedaluwarsa → siapkan soal baru agar
+                    // pengguna bisa langsung mencoba lagi.
+                    muatCaptcha()
+                    captchaError = e.displayMessage
+                } else {
+                    error = e.displayMessage
+                }
             } catch (_: UnauthorizedException) {
                 sessionExpired = true
             } catch (e: Exception) {
@@ -455,6 +513,11 @@ class WargaLaporViewModel @Inject constructor(
                     expiresAt = QueuePolicy.expiresAt(
                         QueuedSubmission.KIND_WARGA_REPORT, null, now,
                     ),
+                    // Captcha yang tadi dijawab ikut disimpan supaya worker bisa
+                    // langsung mengirim saat jaringan kembali. Bila token sudah
+                    // hangus, item diparkir menunggu verifikasi (bukan gagal).
+                    captchaToken = captcha?.token,
+                    captchaAnswer = captchaAnswer.trim().ifBlank { null },
                 ),
                 // Foto disalin ke penyimpanan permanen oleh repository; berkas di
                 // cache boleh dihapus sistem kapan saja.
@@ -479,5 +542,6 @@ class WargaLaporViewModel @Inject constructor(
         roadSuggestions = emptyList(); roadSearchLoading = false
         queuedOffline = false
         draftIdempotencyKey = UUID.randomUUID().toString()
+        muatCaptcha()
     }
 }
