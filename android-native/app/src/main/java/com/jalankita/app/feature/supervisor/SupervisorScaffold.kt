@@ -73,18 +73,22 @@ fun SupervisorScaffold(
     deepLinkReportId: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
 ) {
-    val vm: SupervisorViewModel = viewModel()
-    val inspectionReviewVm: InspectionReviewViewModel = viewModel()
-    val inspectionQueueVm: InspectionQueueViewModel = viewModel()
-    val dashboardVm: DashboardViewModel = viewModel()
-    var detailId by remember { mutableStateOf<String?>(null) }
+    // ViewModel di-scope per user (`key`): instance lama tetap di store activity,
+    // tetapi daftar/statistik/detail milik akun sebelumnya tidak ikut tampil.
+    val vm: SupervisorViewModel = viewModel(key = "supervisor-${user.id}")
+    val inspectionReviewVm: InspectionReviewViewModel =
+        viewModel(key = "supervisor-inspection-review-${user.id}")
+    val inspectionQueueVm: InspectionQueueViewModel =
+        viewModel(key = "supervisor-inspection-queue-${user.id}")
+    val dashboardVm: DashboardViewModel = viewModel(key = "supervisor-dashboard-${user.id}")
+    var detailId by remember(user.id) { mutableStateOf<String?>(null) }
     // Task yang sedang dibuka dialog antrean inspeksinya (null = dialog tertutup).
-    var queueTaskId by remember { mutableStateOf<String?>(null) }
-    var returnTab by remember { mutableStateOf(SupervisorScreen.BERANDA) }
+    var queueTaskId by remember(user.id) { mutableStateOf<String?>(null) }
+    var returnTab by remember(user.id) { mutableStateOf(SupervisorScreen.BERANDA) }
     // Layar Notifikasi dipakai bersama (endpoint per-user, tanpa sekat role).
     val notifVm: NotifViewModel = viewModel()
-    var notifReturn by remember { mutableStateOf(SupervisorScreen.BERANDA) }
-    var reviewTab by remember { mutableStateOf(0) }
+    var notifReturn by remember(user.id) { mutableStateOf(SupervisorScreen.BERANDA) }
+    var reviewTab by remember(user.id) { mutableStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
 
     fun openDetail(id: String) {

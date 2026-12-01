@@ -58,14 +58,17 @@ fun WargaScaffold(
     /** Notifikasi "gagal terkirim" ditekan → langsung buka antrean. */
     openQueue: Boolean = false,
 ) {
-    val vm: WargaViewModel = viewModel()
-    val queueVm: QueueViewModel = viewModel()
-    val laporVm: WargaLaporViewModel = viewModel()
-    var detailId by remember { mutableStateOf<String?>(null) }
-    var returnTab by remember { mutableStateOf(WargaScreen.BERANDA) }
+    // ViewModel di-scope per user (`key`): instance lama tetap tinggal di store
+    // activity, tetapi state-nya (daftar laporan, statistik, detail) tidak lagi
+    // tampil ke akun berikutnya setelah logout.
+    val vm: WargaViewModel = viewModel(key = "warga-${user.id}")
+    val queueVm: QueueViewModel = viewModel(key = "queue-${user.id}")
+    val laporVm: WargaLaporViewModel = viewModel(key = "warga-lapor-${user.id}")
+    var detailId by remember(user.id) { mutableStateOf<String?>(null) }
+    var returnTab by remember(user.id) { mutableStateOf(WargaScreen.BERANDA) }
     // Layar Notifikasi dipakai bersama (endpoint per-user, tanpa sekat role).
     val notifVm: NotifViewModel = viewModel()
-    var notifReturn by remember { mutableStateOf(WargaScreen.BERANDA) }
+    var notifReturn by remember(user.id) { mutableStateOf(WargaScreen.BERANDA) }
     val snackbar = remember { SnackbarHostState() }
     // Pelengkap nomor telepon (akun Google baru) — opsional, tidak memblokir.
     var showPhoneDialog by remember { mutableStateOf(false) }

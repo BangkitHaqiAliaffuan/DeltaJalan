@@ -227,7 +227,6 @@ private fun Root(vm: AuthViewModel = viewModel()) {
     }
 
     var authScreen by remember { mutableStateOf(AuthScreen.LOGIN) }
-    var mainScreen by remember { mutableStateOf(MainScreen.BERANDA) }
 
     when (val s = vm.session) {
         SessionState.Loading -> Box(
@@ -306,6 +305,11 @@ private fun Root(vm: AuthViewModel = viewModel()) {
         // Warga → WargaScaffold (/warga/* saja); supervisor → SupervisorScaffold
         // (endpoint triase supervisor); sisanya → MainScaffold petugas.
         is SessionState.Authenticated -> {
+            // Layar awal DI-RESET per user. Sebelumnya state ini hidup di Root
+            // (di luar cabang sesi), sehingga logout dari tab Profil lalu login
+            // akun lain membuka aplikasi langsung di Profil — tab milik sesi
+            // sebelumnya.
+            var mainScreen by remember(s.user.id) { mutableStateOf(MainScreen.BERANDA) }
             // Nomor telepon BUKAN lagi pintu masuk: akun Google dibuat dan
             // langsung login saat itu juga, lalu nomor dilengkapi kapan saja
             // dari tab Profil. Endpoint yang memang butuh kontak
@@ -393,24 +397,25 @@ private fun MainScaffold(
     LaunchedEffect(Unit) {
         LocationTracking.start(trackingContext)
     }
-    val dashboardVm: DashboardViewModel = viewModel()
-    val queueVm: QueueViewModel = viewModel()
-    val inspectionVm: InspectionViewModel = viewModel()
-    val inspectionResultVm: InspectionResultViewModel = viewModel()
-    val inspectionHistoryVm: InspectionHistoryViewModel = viewModel()
-    val inspectionHistoryDetailVm: InspectionHistoryDetailViewModel = viewModel()
-    var detailId by remember { mutableStateOf<String?>(null) }
+    val dashboardVm: DashboardViewModel = viewModel(key = "dashboard-${user.id}")
+    val queueVm: QueueViewModel = viewModel(key = "queue-${user.id}")
+    val inspectionVm: InspectionViewModel = viewModel(key = "inspection-${user.id}")
+    val inspectionResultVm: InspectionResultViewModel = viewModel(key = "inspection-result-${user.id}")
+    val inspectionHistoryVm: InspectionHistoryViewModel = viewModel(key = "inspection-history-${user.id}")
+    val inspectionHistoryDetailVm: InspectionHistoryDetailViewModel =
+        viewModel(key = "inspection-history-detail-${user.id}")
+    var detailId by remember(user.id) { mutableStateOf<String?>(null) }
     // Assignment yang dibuka dari tab Riwayat (mode baca, tanpa form kirim).
-    var riwayatAssignmentId by remember { mutableStateOf<String?>(null) }
-    var inspectionAssignmentId by remember { mutableStateOf<String?>(null) }
+    var riwayatAssignmentId by remember(user.id) { mutableStateOf<String?>(null) }
+    var inspectionAssignmentId by remember(user.id) { mutableStateOf<String?>(null) }
     // Sesi aktif untuk temuan lapangan: diambil dari assignment yang sedang dibuka,
     // bukan ditebak dari id assignment (assignment != session).
-    var inspectionSessionId by remember { mutableStateOf<String?>(null) }
-    var surveyId by remember { mutableStateOf<String?>(null) }
-    var returnTab by remember { mutableStateOf(MainScreen.BERANDA) }
+    var inspectionSessionId by remember(user.id) { mutableStateOf<String?>(null) }
+    var surveyId by remember(user.id) { mutableStateOf<String?>(null) }
+    var returnTab by remember(user.id) { mutableStateOf(MainScreen.BERANDA) }
     // Layar Notifikasi dipakai bersama (endpoint per-user, tanpa sekat role).
     val notifVm: NotifViewModel = viewModel()
-    var notifReturn by remember { mutableStateOf(MainScreen.BERANDA) }
+    var notifReturn by remember(user.id) { mutableStateOf(MainScreen.BERANDA) }
     val snackbar = remember { SnackbarHostState() }
 
     fun openDetail(id: String) {
