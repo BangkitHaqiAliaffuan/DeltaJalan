@@ -1,5 +1,31 @@
+import type { ReactNode } from "react";
 import { EmptyState } from "@/components/jk/EmptyState";
 import { SkeletonTableRow } from "@/components/jk/Skeleton";
+
+/**
+ * Pembungkus isi baris status (kosong/galat) di dalam `<tbody>`.
+ *
+ * Tabel admin memakai `minWidth` (mis. 820 px) agar kolom tetap terbaca di
+ * layar sempit, tetapi baris status ikut melebar selebar tabel. Karena isinya
+ * di tengah kotak 820 px — sedangkan yang terlihat hanya ~390 px — teks
+ * "Tidak ada laporan kritis" beserta deskripsinya tampak bergeser ke kanan
+ * dan terpotong.
+ *
+ * `sticky left-0` menempelkan baris ke tepi kiri area gulir, dan `w-[100cqw]`
+ * (container query dari `TableShell`) membuat lebarnya sama dengan area yang
+ * benar-benar terlihat, sehingga judul + deskripsi tetap di tengah layar.
+ * Bila peramban tidak mendukung container query, lebar kembali mengikuti sel
+ * (perilaku lama) — tidak ada yang rusak.
+ */
+function TableStatusCell({ colSpan, children }: { colSpan: number; children: ReactNode }) {
+  return (
+    <tr>
+      <td colSpan={colSpan} className="p-0">
+        <div className="sticky left-0 w-[100cqw] max-w-full">{children}</div>
+      </td>
+    </tr>
+  );
+}
 
 /** Baris skeleton tabel; header tabel tetap terlihat agar tidak ada layout shift. */
 export function TableSkeletonRows({ cols, rows = 5 }: { cols: number; rows?: number }) {
@@ -27,11 +53,9 @@ export function TableEmptyRow({
   action?: { label: string; onClick?: () => void; href?: string };
 }) {
   return (
-    <tr>
-      <td colSpan={colSpan} className="p-0">
-        <EmptyState compact icon={icon} title={title} description={description} action={action} />
-      </td>
-    </tr>
+    <TableStatusCell colSpan={colSpan}>
+      <EmptyState compact icon={icon} title={title} description={description} action={action} />
+    </TableStatusCell>
   );
 }
 
@@ -48,16 +72,14 @@ export function TableErrorRow({
   description?: string;
 }) {
   return (
-    <tr>
-      <td colSpan={colSpan} className="p-0">
-        <EmptyState
-          compact
-          icon="cloud_off"
-          title={title}
-          description={description}
-          action={{ label: "Coba Lagi", onClick: onRetry }}
-        />
-      </td>
-    </tr>
+    <TableStatusCell colSpan={colSpan}>
+      <EmptyState
+        compact
+        icon="cloud_off"
+        title={title}
+        description={description}
+        action={{ label: "Coba Lagi", onClick: onRetry }}
+      />
+    </TableStatusCell>
   );
 }

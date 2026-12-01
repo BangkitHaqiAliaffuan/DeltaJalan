@@ -103,8 +103,11 @@ function AdminActivity() {
       <AdminPageHeader description="Riwayat semua aktivitas pengguna dalam sistem" />
 
       <div className="rounded-xl border border-[#E2E8F0] bg-white">
-        <div className="border-b border-[#E2E8F0] p-4">
-          <div className="relative max-w-xs">
+        {/* Toolbar filter — pola sama dengan /admin/reports: semua kontrol satu
+            tinggi (h-10 / md:h-9), border & focus ring identik, dan pencarian
+            selebar baris (dulu hanya max-w-xs sehingga tampak menggantung). */}
+        <div className="border-b border-[#E2E8F0] p-4 flex flex-col gap-3">
+          <div className="relative">
             <Icon
               name="search"
               className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8] !text-[18px]"
@@ -117,11 +120,25 @@ function AdminActivity() {
               }}
               placeholder="Cari nama pengguna..."
               aria-label="Cari nama pengguna"
-              className="w-full h-10 md:h-9 pl-9 pr-3 border border-[#E2E8F0] rounded-lg text-body-sm font-body-sm focus:outline-none focus:ring-2 focus:ring-[#1A4F8A]/20 focus:border-[#1A4F8A]"
+              className="w-full h-10 md:h-9 pl-9 pr-9 border border-[#E2E8F0] rounded-lg text-body-sm font-body-sm focus:outline-none focus:ring-2 focus:ring-[#1A4F8A]/20 focus:border-[#1A4F8A]"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
+                aria-label="Hapus pencarian"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 grid place-items-center rounded-full text-[#64748B] hover:bg-[#F1F5F9]"
+              >
+                <Icon name="close" className="!text-[16px]" />
+              </button>
+            )}
           </div>
-          <div className="flex flex-wrap items-end gap-2 mt-3">
-            <label className="flex flex-col gap-1">
+
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end sm:gap-3">
+            <label className="flex flex-col gap-1 min-w-0 sm:w-44">
               <span className="text-label-sm font-label-sm text-[#64748B]">Dari tanggal</span>
               <input
                 type="date"
@@ -132,10 +149,10 @@ function AdminActivity() {
                   setPage(1);
                 }}
                 aria-label="Dari tanggal"
-                className="h-10 md:h-9 px-3 border border-[#E2E8F0] rounded-lg text-body-sm font-body-sm focus:outline-none focus:ring-2 focus:ring-[#1A4F8A]/20"
+                className="w-full h-10 md:h-9 px-3 border border-[#E2E8F0] rounded-lg text-body-sm font-body-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#1A4F8A]/20 focus:border-[#1A4F8A]"
               />
             </label>
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1 min-w-0 sm:w-44">
               <span className="text-label-sm font-label-sm text-[#64748B]">Sampai tanggal</span>
               <input
                 type="date"
@@ -146,7 +163,7 @@ function AdminActivity() {
                   setPage(1);
                 }}
                 aria-label="Sampai tanggal"
-                className="h-10 md:h-9 px-3 border border-[#E2E8F0] rounded-lg text-body-sm font-body-sm focus:outline-none focus:ring-2 focus:ring-[#1A4F8A]/20"
+                className="w-full h-10 md:h-9 px-3 border border-[#E2E8F0] rounded-lg text-body-sm font-body-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#1A4F8A]/20 focus:border-[#1A4F8A]"
               />
             </label>
             {(search || dariTanggal || sampaiTanggal) && (
@@ -158,8 +175,9 @@ function AdminActivity() {
                   setSampaiTanggal("");
                   setPage(1);
                 }}
-                className="h-10 md:h-9 px-3 rounded-lg border border-[#E2E8F0] text-body-sm font-body-sm text-[#475569] hover:bg-[#F8FAFC]"
+                className="col-span-2 sm:col-span-1 h-10 md:h-9 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] text-body-sm font-body-sm font-medium text-[#475569] hover:bg-[#F8FAFC] sm:self-end whitespace-nowrap"
               >
+                <Icon name="refresh" className="!text-[16px]" />
                 Reset filter
               </button>
             )}

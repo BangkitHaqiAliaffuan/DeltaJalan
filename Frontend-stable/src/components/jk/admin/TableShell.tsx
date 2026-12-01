@@ -64,7 +64,7 @@ export function TableShell({
           role="region"
           aria-label={`${label}, dapat digeser`}
           aria-busy={isFetching}
-          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1A4F8A]/30"
+          className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1A4F8A]/30 [container-type:inline-size]"
         >
           <table
             ref={tableRef}
