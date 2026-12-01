@@ -22,7 +22,8 @@ import { analyzeImageQuality } from "@/lib/imageQualityCheck";
 import { computeFileHash } from "@/lib/hash";
 import { PhotoExifGps } from "@jalankita/capacitor-exif-gps";
 import { validateIndonesianPhone, validateNamaLengkap } from "@/lib/validators";
-import { getRecaptchaToken } from "@/lib/recaptcha";
+import { SimpleCaptchaField } from "@/components/jk/SimpleCaptchaField";
+import { CAPTCHA_PURPOSE_WARGA, isCaptchaError } from "@/lib/captcha";
 import { useDuplicateCheck } from "@/hooks/useDuplicateCheck";
 import { DuplicateChecker } from "@/components/jk/DuplicateChecker";
 import { isInSidoarjoBbox } from "@/lib/sidoarjoBounds";
@@ -174,13 +175,11 @@ function PublicLaporPage() {
     return () => window.removeEventListener("beforeunload", handler);
   }, [success, confirmed]);
 
-  useEffect(() => {
-    const style = document.createElement("style");
-    style.id = "recaptcha-badge-show";
-    style.textContent = `.grecaptcha-badge { visibility: visible !important; }`;
-    document.head.appendChild(style);
-    return () => document.getElementById("recaptcha-badge-show")?.remove();
-  }, []);
+  // ── Simple Captcha (pengganti reCAPTCHA v3) ──────────────────────────
+  // Token challenge bersifat sekali pakai: setiap submit butuh soal baru,
+  // jadi `captchaReset` dinaikkan ketika server menolak captcha.
+  const [captcha, setCaptcha] = useState({ token: "", answer: "" });
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const cameraProps = getMobileCameraProps();
   const isCameraMode = "capture" in cameraProps;
@@ -881,14 +880,12 @@ function PublicLaporPage() {
     }
     const submitQuality = qualityScoresArray.filter((_, i) => !skipIndexes.has(i));
 
-    setLoading(true);
-
-    const captchaToken = await getRecaptchaToken();
-    if (!captchaToken && import.meta.env.VITE_RECAPTCHA_SITE_KEY && !isNative) {
-      setError("Verifikasi keamanan gagal. Silakan reload halaman.");
-      setLoading(false);
+    if (!captcha.token || !captcha.answer.trim()) {
+      setError("Isi hasil verifikasi keamanan terlebih dahulu.");
       return;
     }
+
+    setLoading(true);
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 120_000);
@@ -911,7 +908,8 @@ function PublicLaporPage() {
       if (panjang) formData.append("kerusakan_panjang", panjang);
       if (lebar) formData.append("kerusakan_lebar", lebar);
       if (fullAddress) formData.append("full_address", fullAddress);
-      if (captchaToken) formData.append("captcha_token", captchaToken);
+      formData.append("captcha_token", captcha.token);
+      formData.append("captcha_answer", captcha.answer.trim());
 
       const res = await fetch(`${API_BASE_URL}/public/reports`, {
         method: "POST",
@@ -945,6 +943,10 @@ function PublicLaporPage() {
           json.error_code === "IP_LIMIT_EXCEEDED"
         ) {
           fetchRemaining();
+        } else if (isCaptchaError(json.error_code)) {
+          // Soal lama sudah hangus/terpakai → sediakan soal baru otomatis.
+          setCaptchaReset((n) => n + 1);
+          setError(json.message ?? "Verifikasi keamanan gagal. Silakan coba lagi.");
         } else {
           setError(json.message ?? "Gagal mengirim laporan.");
         }
@@ -1602,6 +1604,13 @@ function PublicLaporPage() {
                 />
               </div>
             </div>
+
+            <SimpleCaptchaField
+              purpose={CAPTCHA_PURPOSE_WARGA}
+              resetSignal={captchaReset}
+              disabled={loading}
+              onChange={setCaptcha}
+            />
 
             {error && (
               <div className="flex items-start gap-2.5 bg-red-50 border border-red-200 rounded-lg px-4 py-3">

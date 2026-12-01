@@ -513,11 +513,6 @@ body {
   filter: drop-shadow(2px 3px 0 rgba(26, 79, 138, 0.3));
 }
 
-/* Google reCAPTCHA v3 badge — hidden by default, shown only on lapor pages */
-.grecaptcha-badge {
-  visibility: hidden !important;
-}
-
 /* ── Reduced motion ───────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *,

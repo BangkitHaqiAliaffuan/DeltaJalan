@@ -11,6 +11,7 @@ use App\Services\AdHocVisitPlanner;
 use App\Services\GeographicService;
 use App\Services\InspectionPhotoGuard;
 use App\Services\PhotoMetadataService;
+use App\Services\SimpleCaptchaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,7 @@ class NativeInspectionController extends Controller
 
     public function __construct(
         private readonly PhotoMetadataService $metadata,
+        private readonly SimpleCaptchaService $captcha,
     ) {}
 
     private function petugas(Request $request, SurveyTaskReport $assignment): ?JsonResponse
@@ -504,7 +506,20 @@ class NativeInspectionController extends Controller
             'jenis_perkerasan' => ['nullable', Rule::in(InspectionResult::JENIS_PERKERASAN)],
             'kepadatan_lalu_lintas' => ['nullable', Rule::in(InspectionResult::KEPADATAN_LALU_LINTAS)],
             'latitude' => 'nullable|numeric', 'longitude' => 'nullable|numeric', 'photos' => 'required|array|min:1', 'photos.*' => 'required|image|max:5120',
+            'captcha_token' => 'nullable|string|max:120',
+            'captcha_answer' => 'nullable|string|max:20',
         ]);
+        $alreadyStored = InspectionResult::where('inspector_id', $request->user()->id)
+            ->where('idempotency_key', $v['idempotency_key'])
+            ->exists();
+        if (! $alreadyStored) {
+            $this->captcha->verifyOrFail(
+                $v['captcha_token'] ?? null,
+                $v['captcha_answer'] ?? null,
+                SimpleCaptchaService::PURPOSE_INSPECTION_SUBMIT,
+                (int) $request->user()->id,
+            );
+        }
         $files = $request->file('photos');
         $laporan = Report::whereKey($assignment->report_id)->first(['id', 'latitude', 'longitude', 'system_notes']);
         [$lat, $lng, $metadata, $hashes, $guard] = $this->validateFiles(
@@ -649,7 +664,28 @@ class NativeInspectionController extends Controller
         if ($user->role !== 'petugas' || $session->team_id !== $user->team_id || $session->status !== 'active') {
             return response()->json(['message' => 'Sesi tidak aktif atau Forbidden'], 403);
         }
-        $v = $request->validate(['idempotency_key' => 'required|string|max:120', 'road_name' => 'required|string|max:255', 'district' => 'required|string|max:100', 'latitude' => 'nullable|numeric', 'longitude' => 'nullable|numeric', 'photo' => 'required|image|max:5120', 'description' => 'nullable|string|max:5000']);
+        $v = $request->validate([
+            'idempotency_key' => 'required|string|max:120',
+            'road_name' => 'required|string|max:255',
+            'district' => 'required|string|max:100',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'photo' => 'required|image|max:5120',
+            'description' => 'nullable|string|max:5000',
+            'captcha_token' => 'nullable|string|max:120',
+            'captcha_answer' => 'nullable|string|max:20',
+        ]);
+        $alreadyStored = InspectionResult::where('inspector_id', $user->id)
+            ->where('idempotency_key', $v['idempotency_key'])
+            ->exists();
+        if (! $alreadyStored) {
+            $this->captcha->verifyOrFail(
+                $v['captcha_token'] ?? null,
+                $v['captcha_answer'] ?? null,
+                SimpleCaptchaService::PURPOSE_INSPECTION_SUBMIT,
+                (int) $user->id,
+            );
+        }
         $photo = $request->file('photo');
         $date = $this->metadata->validateCaptureDate($photo);
         if ($date['status'] !== 'valid') {

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AIController;
 use App\Http\Controllers\ApkDownloadController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CaptchaController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\NativeInspectionController;
 use App\Http\Controllers\NotificationController;
@@ -102,6 +103,8 @@ Route::get('/auth/me', [AuthController::class, 'me'])->middleware('auth:sanctum'
 Route::post('/reports/track', [WargaReportController::class, 'track'])->middleware('throttle:6,1');
 
 // ── Public Warga Reports (no auth) ─────────────────────────────────────
+Route::get('/captcha/challenge', [CaptchaController::class, 'challenge'])
+    ->middleware('throttle:30,1');
 Route::post('/public/reports', [WargaReportController::class, 'storePublic'])
     ->middleware('throttle:10,1');
 Route::get('/public/reports', [WargaReportController::class, 'indexByPhone'])

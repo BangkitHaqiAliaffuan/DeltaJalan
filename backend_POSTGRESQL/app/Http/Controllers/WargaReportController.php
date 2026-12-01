@@ -11,6 +11,7 @@ use App\Services\DuplicateCheckService;
 use App\Services\GeographicService;
 use App\Services\PciService;
 use App\Services\ReportTriageHook;
+use App\Services\SimpleCaptchaService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -38,6 +38,10 @@ class WargaReportController extends Controller
 
     private const IP_LIMIT = 3;
 
+    public function __construct(
+        private readonly SimpleCaptchaService $captcha,
+    ) {}
+
     public function store(Request $request): JsonResponse
     {
         try {
@@ -55,7 +59,8 @@ class WargaReportController extends Controller
                 'full_address' => ['nullable', 'string', 'max:500'],
                 'quality_scores' => ['nullable', 'array', 'max:3'],
                 'quality_scores.*' => ['nullable', 'json'],
-                'captcha_token' => ['nullable', 'string'],
+                'captcha_token' => ['nullable', 'string', 'max:120'],
+                'captcha_answer' => ['nullable', 'string', 'max:20'],
                 'idempotency_key' => ['nullable', 'string', 'max:120'],
             ]);
         } catch (ValidationException $e) {
@@ -74,22 +79,22 @@ class WargaReportController extends Controller
             ], 422);
         }
 
-        if (! empty($validated['captcha_token'])) {
-            $captchaResult = $this->verifyRecaptcha($validated['captcha_token']);
-            if ($captchaResult !== true) {
-                return $captchaResult;
-            }
-        }
-
         $userId = auth()->id();
 
         // ── Idempotensi ──────────────────────────────────────────────
-        // Dicek SEBELUM batas harian: laporan yang sudah tersimpan ikut
-        // dihitung kuota, jadi percobaan ulang akan ditolak "batas harian"
-        // padahal laporannya sudah ada — pengguna lalu diberi tahu gagal.
+        // Dicek SEBELUM captcha dan batas harian: laporan yang sudah tersimpan
+        // ikut dihitung kuota dan token captcha bersifat single-use, sehingga
+        // retry jaringan tidak boleh ditolak oleh captcha/kuota.
         if ($replay = $this->replayIfStored($validated['idempotency_key'] ?? null, $userId)) {
             return $replay;
         }
+
+        $this->captcha->verifyOrFail(
+            $validated['captcha_token'] ?? null,
+            $validated['captcha_answer'] ?? null,
+            SimpleCaptchaService::PURPOSE_WARGA_REPORT,
+            $userId ? (int) $userId : null,
+        );
 
         $dailyLimitResult = $this->checkDailyLimit($userId);
         if ($dailyLimitResult !== null) {
@@ -141,7 +146,8 @@ class WargaReportController extends Controller
                 'full_address' => ['nullable', 'string', 'max:500'],
                 'quality_scores' => ['nullable', 'array', 'max:3'],
                 'quality_scores.*' => ['nullable', 'json'],
-                'captcha_token' => ['nullable', 'string'],
+                'captcha_token' => ['nullable', 'string', 'max:120'],
+                'captcha_answer' => ['nullable', 'string', 'max:20'],
             ]);
         } catch (ValidationException $e) {
             return response()->json([
@@ -159,12 +165,12 @@ class WargaReportController extends Controller
             ], 422);
         }
 
-        if (! empty($validated['captcha_token'])) {
-            $captchaResult = $this->verifyRecaptcha($validated['captcha_token']);
-            if ($captchaResult !== true) {
-                return $captchaResult;
-            }
-        }
+        $this->captcha->verifyOrFail(
+            $validated['captcha_token'] ?? null,
+            $validated['captcha_answer'] ?? null,
+            SimpleCaptchaService::PURPOSE_WARGA_REPORT,
+            null,
+        );
 
         // ── Layer 0: IP daily limit ──────────────────────────────────────
         $ipCheck = $this->checkIpLimit($request);
@@ -941,32 +947,6 @@ class WargaReportController extends Controller
                 ]);
             }
         });
-    }
-
-    private function verifyRecaptcha(string $token): true|JsonResponse
-    {
-        if (! config('services.recaptcha.secret')) {
-            return true;
-        }
-
-        $response = Http::asForm()->post('https://www.google.com/recaptcha/api/siteverify', [
-            'secret' => config('services.recaptcha.secret'),
-            'response' => $token,
-        ]);
-
-        $body = $response->json();
-
-        if (! ($body['success'] ?? false) || ($body['score'] ?? 0) < 0.5) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Verifikasi keamanan gagal. Silakan coba lagi.',
-                'error_code' => 'RECAPTCHA_FAILED',
-            ], 422);
-        }
-
-        Log::info('reCAPTCHA v3', ['score' => $body['score'] ?? null]);
-
-        return true;
     }
 
     private function processAndCreateReport(Request $request, array $validated, int $userId): JsonResponse
