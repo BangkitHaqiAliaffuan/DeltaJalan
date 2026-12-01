@@ -65,6 +65,7 @@ import com.jalankita.app.ui.components.safeContentPaddingValues
 import com.jalankita.app.ui.components.BadgeRow
 import com.jalankita.app.ui.components.TrackPill
 import com.jalankita.app.ui.components.BeforeAfterSlider
+import com.jalankita.app.ui.components.PhotoFrame
 import com.jalankita.app.ui.components.PhotoViewerDialog
 import com.jalankita.app.ui.components.BrandPrimaryButton
 import com.jalankita.app.ui.components.BrandSecondaryButton
@@ -479,27 +480,33 @@ private fun PhotoCard(p: SupervisorPhotoDto, onShowFullscreen: () -> Unit = {}) 
             .background(Color.White)
             .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(12.dp)),
     ) {
+        // Kontainer TIDAK lagi mengunci tinggi: PhotoFrame memakai rasio asli
+        // foto (maks 360 dp) sehingga tidak ada peregangan/pemotongan, dan
+        // chip "Deteksi AI/Asli" tetap mengambang di pojok atas.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp)
                 .background(Color(0xFF0F172A)),
             contentAlignment = Alignment.Center,
         ) {
             if (shown != null) {
-                AsyncImage(
+                PhotoFrame(
                     model = shown,
                     contentDescription = "Foto laporan",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(260.dp)
-                        // Ketuk untuk memperbesar: foto Fit 260 dp masih menyembunyikan
-                        // detail retak/tepi lubang yang menentukan keputusan supervisor.
-                        .clickable(onClick = onShowFullscreen),
+                    latar = Color(0xFF0F172A),
+                    minTinggi = 160.dp,
+                    maxTinggi = 360.dp,
+                    // Ketuk untuk memperbesar: detail retak/tepi lubang yang
+                    // menentukan keputusan supervisor tidak terbaca di sini.
+                    onClick = onShowFullscreen,
                 )
             } else {
-                Icon(AppIcon.Camera, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(40.dp))
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(260.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(AppIcon.Camera, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(40.dp))
+                }
             }
             if (hasToggle) {
                 Row(

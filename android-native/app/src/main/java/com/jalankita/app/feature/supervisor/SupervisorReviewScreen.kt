@@ -56,6 +56,7 @@ import com.jalankita.app.ui.components.FilterDropdown
 import com.jalankita.app.ui.components.FilterOption
 import com.jalankita.app.ui.components.JkDialog
 import com.jalankita.app.ui.components.JkDialogTextButton
+import com.jalankita.app.ui.components.PhotoFrame
 import com.jalankita.app.ui.components.PhotoViewerDialog
 import com.jalankita.app.ui.components.BrandPrimaryButton
 import com.jalankita.app.ui.components.BrandSecondaryButton
@@ -508,21 +509,21 @@ private fun ReviewActionSheet(
                 }
             }
 
-            // Pratinjau foto kerusakan
+            // Pratinjau foto kerusakan — tinggi MENGIKUTI rasio foto (PhotoFrame).
+            // Sebelumnya dipaksa `height(140.dp)` + `ContentScale.Crop`, sehingga
+            // foto potret hanya menampilkan potongan tengah dan terlihat
+            // terdistorsi/terpendekkan.
             if (imgUrl != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFE8F0FA))
-                        .clickable { viewerOpen = true },
-                ) {
-                    AsyncImage(
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    PhotoFrame(
                         model = imgUrl,
                         contentDescription = "Foto kerusakan ${report.roadName}",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        // Panel review bukan daftar bergulir: batasi 240 dp agar
+                        // tombol aksi tetap terlihat di layar kecil tanpa
+                        // memotong/merenggangkan foto.
+                        minTinggi = 120.dp,
+                        maxTinggi = 240.dp,
+                        onClick = { viewerOpen = true },
                     )
                     Box(
                         modifier = Modifier
