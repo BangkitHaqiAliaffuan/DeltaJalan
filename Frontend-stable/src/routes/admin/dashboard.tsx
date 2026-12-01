@@ -148,6 +148,10 @@ function AdminDashboard() {
         rusak_berat: number;
         rusak_sedang: number;
         rusak_ringan: number;
+        /** Penyelesaian fisik bulan berjalan (basis `perbaikan_selesai_at`). */
+        selesai_bulan_ini: number;
+        /** Tren penyelesaian 6 bulan terakhir — sama basisnya dengan di atas. */
+        selesai_trend: { bulan: string; total: number }[];
         monthly_trend: {
           bulan: string;
           total: number;
@@ -199,9 +203,30 @@ function AdminDashboard() {
   const nowDt = new Date();
   const currentMonthStr = `${nowDt.getFullYear()}-${String(nowDt.getMonth() + 1).padStart(2, "0")}`;
   const bulanIni = monthlyTrend.find((m) => m.bulan === currentMonthStr);
-  const selesaiBulanIni = bulanIni?.selesai ?? stats?.selesai ?? 0;
+
+  // Kartu "Selesai Bulan Ini" memakai tanggal PENYELESAIAN, bukan bulan
+  // pembuatan laporan. Sebelumnya angkanya diambil dari `monthly_trend.selesai`
+  // (dikelompokkan menurut `created_at`), sehingga laporan yang dibuat bulan
+  // lalu tetapi tuntas bulan ini tidak terhitung dan kartunya tampak kosong.
+  const selesaiTrend = stats?.selesai_trend ?? [];
+  const selesaiBulanIni = stats?.selesai_bulan_ini ?? 0;
   const totalBulanIni = bulanIni?.total ?? 0;
-  const persenSelesai = totalBulanIni > 0 ? Math.round((selesaiBulanIni / totalBulanIni) * 100) : 0;
+  // Pembilang (tuntas bulan ini, basis `perbaikan_selesai_at`) dan penyebut
+  // (laporan masuk bulan ini, basis `created_at`) berasal dari kohort berbeda;
+  // pakai nilai terbesar sebagai penyebut supaya bilah tidak pernah >100%.
+  const penyebutSelesai = Math.max(totalBulanIni, selesaiBulanIni);
+  const persenSelesai =
+    penyebutSelesai > 0 ? Math.round((selesaiBulanIni / penyebutSelesai) * 100) : 0;
+
+  /** Delta bulan terakhir vs bulan sebelumnya untuk deret angka apa pun. */
+  function trendDelta(deret: number[]): { pct: string; up: boolean } | null {
+    if (deret.length < 2) return null;
+    const cv = deret[deret.length - 1] ?? 0;
+    const pv = deret[deret.length - 2] ?? 0;
+    if (pv === 0) return null;
+    const diff = ((cv - pv) / pv) * 100;
+    return { pct: `${Math.abs(diff).toFixed(1)}%`, up: diff >= 0 };
+  }
 
   // ── Helpers for primary card sparklines & deltas ──
   function monthDelta(
@@ -306,8 +331,8 @@ function AdminDashboard() {
             value: selesaiBulanIni,
             icon: "check_circle",
             color: "#059669",
-            sparkline: monthlyTrend.map((m) => m.selesai),
-            delta: monthDelta("selesai"),
+            sparkline: selesaiTrend.map((t) => t.total),
+            delta: trendDelta(selesaiTrend.map((t) => t.total)),
           },
           {
             label: "Menunggu Review",
@@ -392,6 +417,12 @@ function AdminDashboard() {
               value: stats?.sedang_diperbaiki ?? 0,
               icon: "build",
               color: "#F97316",
+            },
+            {
+              label: "Selesai (total)",
+              value: stats?.selesai ?? 0,
+              icon: "check_circle",
+              color: "#059669",
             },
             {
               label: "Ditugaskan",
@@ -516,12 +547,14 @@ function AdminDashboard() {
           </h2>
           <div className="space-y-4">
             <div>
-              <p className="font-label-sm text-label-sm text-[#64748B] mb-1">Bulan Ini</p>
+              <p className="font-label-sm text-label-sm text-[#64748B] mb-1">
+                Laporan Masuk Bulan Ini
+              </p>
               <p className="font-headline-lg text-headline-lg font-bold text-[#0F172A] leading-none mb-1">
                 {totalBulanIni.toLocaleString()}
               </p>
               <p className="font-label-sm text-label-sm text-[#10B981] font-semibold">
-                {selesaiBulanIni.toLocaleString()} selesai diperbaiki
+                {selesaiBulanIni.toLocaleString()} pekerjaan tuntas bulan ini
               </p>
             </div>
             <div>
@@ -545,7 +578,8 @@ function AdminDashboard() {
                 />
               </div>
               <p className="font-label-sm text-label-sm text-[#94A3B8] mt-1">
-                {selesaiBulanIni.toLocaleString()} dari {totalBulanIni.toLocaleString()} laporan
+                {selesaiBulanIni.toLocaleString()} tuntas · {totalBulanIni.toLocaleString()} laporan
+                masuk bulan ini
               </p>
             </div>
           </div>

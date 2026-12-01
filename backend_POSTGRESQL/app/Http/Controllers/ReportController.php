@@ -2207,6 +2207,53 @@ class ReportController extends Controller
                 ? Report::where('user_id', $user->id)->whereNotIn('status', ['Diedit'])->count()
                 : (int) $agg->total;
 
+            // ── Penyelesaian fisik (bukan kohort `created_at`) ───────────
+            // `monthly_trend.selesai` dikelompokkan menurut bulan PEMBUATAN
+            // laporan, sehingga laporan yang dibuat bulan lalu tetapi tuntas
+            // bulan ini tidak masuk kartu "Selesai Bulan Ini" — kartunya tampak
+            // kosong padahal ada pekerjaan yang benar-benar selesai.
+            // `perbaikan_selesai_at` adalah satu-satunya penanda waktu
+            // pekerjaan usai (diisi `complete()`, dikosongkan saat dibuka ulang).
+            $selesaiScope = function () use ($user) {
+                $q = Report::query()
+                    ->where('status', 'Selesai')
+                    ->whereNotNull('perbaikan_selesai_at');
+
+                if ($user->role === 'petugas') {
+                    $q->where(function ($sub) use ($user) {
+                        $sub->where('user_id', $user->id);
+                        if ($user->team_id) {
+                            $sub->orWhere('assigned_team_id', $user->team_id);
+                        }
+                    });
+                } elseif ($user->role === 'supervisor') {
+                    $q->where('assigned_supervisor_id', $user->id);
+                }
+
+                return $q;
+            };
+
+            $selesaiBulanIni = $selesaiScope()
+                ->whereBetween('perbaikan_selesai_at', [now()->startOfMonth(), now()->endOfMonth()])
+                ->count();
+
+            $selesaiTrendRows = $selesaiScope()
+                ->where('perbaikan_selesai_at', '>=', now()->subMonths(5)->startOfMonth())
+                ->selectRaw("TO_CHAR(perbaikan_selesai_at, 'YYYY-MM') as bulan, COUNT(*) as total")
+                ->groupBy('bulan')
+                ->orderBy('bulan')
+                ->get()
+                ->keyBy('bulan');
+
+            $selesaiTrend = [];
+            for ($i = 5; $i >= 0; $i--) {
+                $bulanSelesai = now()->subMonths($i)->format('Y-m');
+                $selesaiTrend[] = [
+                    'bulan' => $bulanSelesai,
+                    'total' => (int) ($selesaiTrendRows->get($bulanSelesai)->total ?? 0),
+                ];
+            }
+
             return [
                 'total' => (int) $agg->total,
                 'my_total' => (int) $myTotal,
@@ -2222,6 +2269,11 @@ class ReportController extends Controller
                 'rusak_berat' => (int) $agg->rusak_berat,
                 'rusak_sedang' => (int) $agg->rusak_sedang,
                 'rusak_ringan' => (int) $agg->rusak_ringan,
+                // Angka penyelesaian berbasis `perbaikan_selesai_at` — dipakai
+                // kartu "Selesai Bulan Ini" supaya tidak lagi kosong saat
+                // pekerjaan tuntas pada bulan berjalan.
+                'selesai_bulan_ini' => (int) $selesaiBulanIni,
+                'selesai_trend' => $selesaiTrend,
                 'monthly_trend' => $trend,
             ];
         });
