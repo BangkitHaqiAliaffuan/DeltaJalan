@@ -241,6 +241,17 @@ class DashboardViewModel @Inject constructor(
 
     fun updateTeamTaskQuery(value: String) { teamTaskQuery = value }
 
+    /** True bila ada filter/pencarian aktif — dipakai tombol "Reset filter". */
+    val adaFilterAktif: Boolean
+        get() = teamTaskQuery.isNotBlank() || teamTaskStatus != null || teamTaskPci != null
+
+    fun resetTeamTaskFilter() {
+        teamTaskQuery = ""
+        teamTaskStatus = null
+        teamTaskPci = null
+        loadTeamTasks(reset = true)
+    }
+
     fun submitTeamTaskQuery() = loadTeamTasks(reset = true)
 
     fun applyTeamTaskStatus(value: String?) {

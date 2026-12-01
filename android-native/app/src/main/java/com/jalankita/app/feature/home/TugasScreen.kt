@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,7 @@ import com.jalankita.app.feature.home.components.SkeletonCard
 import com.jalankita.app.ui.components.AppIcon
 import com.jalankita.app.ui.components.report.ReportCard
 import com.jalankita.app.ui.theme.BrandBlue
+import com.jalankita.app.ui.theme.BrandBlueLight
 import com.jalankita.app.ui.theme.SuccessGreen
 import com.jalankita.app.ui.theme.TextDark
 import com.jalankita.app.ui.theme.TextMuted
@@ -80,6 +82,7 @@ fun TugasScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         TugasHeader(user = user, tab = tab, onTabChange = { tab = it })
+        Spacer(Modifier.height(12.dp))
         KpiStrip(kpi = vm.teamTaskKpi)
         when (tab) {
             TugasTab.INSPEKSI -> Box(Modifier.weight(1f)) {
@@ -88,7 +91,7 @@ fun TugasScreen(
                     vm = inspectionVm,
                     onOpenAssignment = onOpenInspection,
                     showTitle = false,
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 12.dp),
                 )
             }
             TugasTab.PERBAIKAN -> TeamTaskSection(
@@ -108,20 +111,45 @@ private enum class TugasTab(val label: String) {
 
 @Composable
 private fun TugasHeader(user: UserDto, tab: TugasTab, onTabChange: (TugasTab) -> Unit) {
-    Column(modifier = Modifier.padding(16.dp)) {
-        Text("Tugas Saya", color = TextDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(
-            text = user.teamName ?: "Tim belum ditentukan",
-            color = TextMuted,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-        Spacer(Modifier.height(12.dp))
+    // Hero gradien full-bleed — sama dengan GreetingHero Beranda supaya bahasa
+    // visual antar tab konsisten (bukan kartu putih terpisah).
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Brush.linearGradient(listOf(BrandBlue, BrandBlueLight)))
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Tugas Saya", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = user.teamName ?: "Tim belum ditentukan",
+                    color = Color(0xFFBFDBFE),
+                    fontSize = 13.sp,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.White.copy(alpha = 0.15f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = "PETUGAS",
+                    color = Color(0xFFBFDBFE),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp,
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFFEEF3FA))
+                .background(Color.White.copy(alpha = 0.18f))
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -133,12 +161,12 @@ private fun TugasHeader(user: UserDto, tab: TugasTab, onTabChange: (TugasTab) ->
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (selected) Color.White else Color.Transparent)
                         .clickable { onTabChange(item) }
-                        .padding(vertical = 9.dp),
+                        .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = item.label,
-                        color = if (selected) BrandBlue else TextMuted,
+                        color = if (selected) BrandBlue else Color.White,
                         fontSize = 12.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     )
@@ -166,21 +194,24 @@ private fun KpiStrip(kpi: TeamTaskKpi) {
 private fun KpiCell(label: String, value: Int, color: Color, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
+            .height(66.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(Color.White)
             .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(
             text = value.toString(),
             color = color,
-            fontSize = 17.sp,
+            fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
         )
+        Spacer(Modifier.height(2.dp))
         Text(
             text = label,
             color = TextMuted,
-            fontSize = 9.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 2,
         )
@@ -198,66 +229,100 @@ private fun TeamTaskSection(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "search") {
-            OutlinedTextField(
-                value = vm.teamTaskQuery,
-                onValueChange = vm::updateTeamTaskQuery,
-                placeholder = { Text("Cari nama jalan / kode laporan…") },
-                singleLine = true,
-                trailingIcon = {
-                    Text(
-                        text = "Cari",
-                        color = BrandBlue,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { vm.submitTeamTaskQuery() }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterLabel("Cari tugas")
+                OutlinedTextField(
+                    value = vm.teamTaskQuery,
+                    onValueChange = vm::updateTeamTaskQuery,
+                    placeholder = { Text("Nama jalan atau kode laporan…", fontSize = 13.sp) },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
+                    trailingIcon = {
+                        Text(
+                            text = "Cari",
+                            color = BrandBlue,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { vm.submitTeamTaskQuery() }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
         item(key = "status-filter") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(TEAM_TASK_STATUS) { (label, value) ->
-                    FilterPill(
-                        label = label,
-                        selected = vm.teamTaskStatus == value,
-                        onClick = { vm.applyTeamTaskStatus(value) },
-                    )
+            FilterGroup(title = "Status") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(TEAM_TASK_STATUS) { (label, value) ->
+                        FilterPill(
+                            label = label,
+                            selected = vm.teamTaskStatus == value,
+                            onClick = { vm.applyTeamTaskStatus(value) },
+                        )
+                    }
                 }
             }
         }
 
         item(key = "pci-filter") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(TEAM_TASK_PCI) { (label, value) ->
-                    FilterPill(
-                        label = label,
-                        selected = vm.teamTaskPci == value,
-                        onClick = { vm.applyTeamTaskPci(value) },
-                    )
-                }
-                items(TeamTaskSort.entries) { sort ->
-                    FilterPill(
-                        label = sort.label,
-                        selected = vm.teamTaskSort == sort,
-                        onClick = { vm.applyTeamTaskSort(sort) },
-                    )
+            FilterGroup(title = "Prioritas (PCI)") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(TEAM_TASK_PCI) { (label, value) ->
+                        FilterPill(
+                            label = label,
+                            selected = vm.teamTaskPci == value,
+                            onClick = { vm.applyTeamTaskPci(value) },
+                        )
+                    }
                 }
             }
         }
 
-        if (vm.teamTaskTotal > 0) {
+        item(key = "sort-filter") {
+            FilterGroup(title = "Urutkan") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(TeamTaskSort.entries) { sort ->
+                        FilterPill(
+                            label = sort.label,
+                            selected = vm.teamTaskSort == sort,
+                            onClick = { vm.applyTeamTaskSort(sort) },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (vm.teamTaskTotal > 0 || vm.adaFilterAktif) {
             item(key = "count") {
-                Text(
-                    text = "Menampilkan ${vm.allTeamTasks.size} dari ${vm.teamTaskTotal} tugas",
-                    color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Menampilkan ${vm.allTeamTasks.size} dari ${vm.teamTaskTotal} tugas",
+                        color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (vm.adaFilterAktif) {
+                        Text(
+                            text = "Reset filter",
+                            color = BrandBlue,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { vm.resetTeamTaskFilter() }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
             }
         }
 
@@ -309,19 +374,49 @@ private fun TeamTaskSection(
 }
 
 @Composable
+private fun FilterLabel(text: String) {
+    Text(
+        text = text,
+        color = TextMuted,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.3.sp,
+    )
+}
+
+/** Satu kelompok filter: label kecil di atas, pill sejajar di bawahnya. */
+@Composable
+private fun FilterGroup(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilterLabel(title)
+        content()
+    }
+}
+
+/**
+ * Pill filter dengan keadaan jelas:
+ * - tidak aktif: latar putih + outline `#CBD5E1` (bukan abu-abu tanpa tepi),
+ * - aktif: latar biru merek + teks putih + outline biru.
+ */
+@Composable
 private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) BrandBlue else Color(0xFFF1F5F9))
+            .background(if (selected) BrandBlue else Color.White)
+            .border(
+                width = 1.dp,
+                color = if (selected) BrandBlue else Color(0xFFCBD5E1),
+                shape = RoundedCornerShape(999.dp),
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Text(
             text = label,
             color = if (selected) Color.White else TextDark,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
         )
     }
 }

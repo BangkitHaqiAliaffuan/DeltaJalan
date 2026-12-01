@@ -72,4 +72,22 @@ class TugasPetugasTabTest {
         assertTrue(vm.contains("repo.teamTaskCount(statusDeadline = \"terlambat\")"))
         assertTrue(vm.contains("repo.teamTaskCount(selesaiHariIni = true)"))
     }
+
+    @Test
+    fun `filter perbaikan punya label dan outline`() {
+        val layar = baca("feature/home/TugasScreen.kt")
+
+        // Label kelompok filter: pengguna harus tahu itu filter apa.
+        assertTrue(layar.contains("FilterGroup(title = \"Status\")"))
+        assertTrue(layar.contains("FilterGroup(title = \"Prioritas (PCI)\")"))
+        assertTrue(layar.contains("FilterGroup(title = \"Urutkan\")"))
+
+        // Pill tidak aktif wajib berlatar putih + outline, bukan abu tanpa tepi.
+        assertTrue(layar.contains(".background(if (selected) BrandBlue else Color.White)"))
+        assertTrue(layar.contains("color = if (selected) BrandBlue else Color(0xFFCBD5E1)"))
+
+        // Ada jalan keluar cepat dari kombinasi filter.
+        assertTrue(layar.contains("Reset filter"))
+        assertTrue(baca("feature/home/DashboardViewModel.kt").contains("fun resetTeamTaskFilter()"))
+    }
 }
