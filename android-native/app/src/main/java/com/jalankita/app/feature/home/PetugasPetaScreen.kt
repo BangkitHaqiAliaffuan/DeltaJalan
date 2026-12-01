@@ -3,6 +3,7 @@ package com.jalankita.app.feature.home
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import com.jalankita.app.core.network.UserDto
 import com.jalankita.app.ui.map.ReportMapScreen
 
 /**
@@ -13,6 +14,7 @@ import com.jalankita.app.ui.map.ReportMapScreen
  */
 @Composable
 fun PetugasPetaScreen(
+    user: UserDto,
     vm: DashboardViewModel,
     onOpenDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -28,5 +30,13 @@ fun PetugasPetaScreen(
         onRetry = { vm.loadMap(force = true) },
         onOpenDetail = onOpenDetail,
         modifier = modifier,
+        // `GET /reports/{id}` hanya melayani laporan milik petugas sendiri atau
+        // timnya. Marker laporan lain tetap tampil (sebaran kabupaten) tanpa
+        // tautan detail agar tidak berakhir di 403.
+        detailAllowed = { report ->
+            val milikSendiri = report.userId != null && report.userId == user.id
+            val milikTim = user.teamId != null && report.assignedTeamId == user.teamId
+            milikSendiri || milikTim
+        },
     )
 }

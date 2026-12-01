@@ -207,6 +207,10 @@ data class WargaSubmitData(
 @JsonClass(generateAdapter = true)
 data class MapReportDto(
     val id: String,
+    /** Pemilik laporan — dipakai peta untuk membatasi siapa yang boleh buka detail. */
+    @Json(name = "user_id") val userId: Long? = null,
+    /** Tim pelaksana; petugas hanya boleh membuka laporan timnya sendiri. */
+    @Json(name = "assigned_team_id") val assignedTeamId: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
     val status: String? = null,

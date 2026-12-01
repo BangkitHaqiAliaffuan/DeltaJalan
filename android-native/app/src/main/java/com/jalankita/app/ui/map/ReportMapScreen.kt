@@ -160,6 +160,12 @@ fun ReportMapScreen(
     onOpenDetail: (String) -> Unit,
     modifier: Modifier = Modifier,
     miniMap: Boolean = false,
+    /**
+     * Boleh tidaknya sebuah marker dibuka detailnya. Peta menampilkan semua
+     * laporan kabupaten, sedangkan endpoint detail dibatasi per peran; tanpa
+     * gerbang ini pengguna bisa mengetuk laporan orang lain lalu mendapat galat.
+     */
+    detailAllowed: (MapReportDto) -> Boolean = { true },
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -648,6 +654,11 @@ fun ReportMapScreen(
         selected?.let { report ->
             val lat = report.latitude
             val lng = report.longitude
+            // Peta menampilkan SELURUH laporan kabupaten, tetapi detail hanya
+            // boleh dibuka untuk laporan yang memang boleh dibaca peran ini
+            // (warga: miliknya; petugas: milik sendiri/tim). Tanpa gerbang ini
+            // pengguna mengetuk marker orang lain dan berakhir di layar galat.
+            val bolehBuka = detailAllowed(report)
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -655,7 +666,9 @@ fun ReportMapScreen(
                     .padding(12.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.White)
-                    .clickable { if (lat != null && lng != null) onOpenDetail(report.id) }
+                    .clickable(enabled = bolehBuka && lat != null && lng != null) {
+                        onOpenDetail(report.id)
+                    }
                     .padding(14.dp),
             ) {
                 Text(
@@ -664,7 +677,12 @@ fun ReportMapScreen(
                 )
                 report.district?.let { Text("Kec. $it", fontSize = 13.sp, color = TextMuted) }
                 Spacer(Modifier.height(4.dp))
-                Text("Lihat Detail →", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = BrandBlue)
+                Text(
+                    text = if (bolehBuka) "Lihat Detail →" else "Laporan pengguna lain — detail tidak dapat dibuka",
+                    fontSize = if (bolehBuka) 13.sp else 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (bolehBuka) BrandBlue else TextMuted,
+                )
             }
         }
 

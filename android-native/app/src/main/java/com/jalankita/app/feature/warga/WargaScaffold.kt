@@ -262,6 +262,7 @@ fun WargaScaffold(
                         vm = vm,
                         onOpenDetail = ::openDetail,
                         modifier = Modifier.padding(inner),
+                        currentUserId = user.id,
                     )
                     WargaScreen.LAPORAN -> WargaRiwayatScreen(
                         vm = vm,

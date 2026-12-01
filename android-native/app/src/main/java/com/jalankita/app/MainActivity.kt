@@ -730,6 +730,7 @@ private fun MainScaffold(
                         modifier = Modifier.padding(inner),
                     )
                     MainScreen.PETA -> PetugasPetaScreen(
+                        user = user,
                         vm = dashboardVm,
                         onOpenDetail = ::openDetail,
                         modifier = Modifier.padding(inner),

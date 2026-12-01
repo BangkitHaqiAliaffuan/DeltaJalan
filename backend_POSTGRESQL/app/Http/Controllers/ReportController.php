@@ -1067,6 +1067,18 @@ class ReportController extends Controller
         }
 
         $user = auth()->user();
+        if ($user && $user->role === 'warga') {
+            // Pertahanan berlapis: endpoint ini dipakai peta & detail lintas
+            // peran. Warga hanya boleh membuka laporannya sendiri — tanpa blok
+            // ini, token warga bisa membaca laporan warga lain melalui
+            // GET /reports/{id} (endpoint warga sendiri: /warga/reports/{id}).
+            if ((string) $report->user_id !== (string) $user->id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda hanya dapat melihat detail laporan Anda sendiri.',
+                ], 403);
+            }
+        }
         if ($user && $user->role === 'petugas') {
             $isOwnReport = $report->reporter_name === $user->name;
             $isTeamReport = $report->assigned_team_id && $report->assigned_team_id === $user->team_id;
