@@ -20,7 +20,11 @@ use Illuminate\Support\Facades\DB;
 final class WargaRegistrationService
 {
     /**
-     * @param  array{name:string,email:string,phone:string,password_hash:string,registration_ip?:?string,firebase_uid?:?string}  $payload
+     * @param  array{name:string,email:string,phone?:?string,password_hash:string,registration_ip?:?string,firebase_uid?:?string}  $payload
+     *
+     * `phone` boleh null: jalur Google membuat akun saat login tanpa meminta
+     * nomor telepon (kolomnya nullable, dilengkapi belakangan lewat
+     * `POST /auth/phone`).
      *
      * @throws HttpResponseException konflik email/phone
      */
@@ -28,7 +32,7 @@ final class WargaRegistrationService
     {
         return DB::transaction(function () use ($payload, $fallbackIp) {
             $email = (string) $payload['email'];
-            $phone = (string) $payload['phone'];
+            $phone = filled($payload['phone'] ?? null) ? (string) $payload['phone'] : null;
             $uid = filled($payload['firebase_uid'] ?? null) ? (string) $payload['firebase_uid'] : null;
 
             // 1. Idempotensi jalur Google: request bisa saja sukses di server
@@ -68,8 +72,8 @@ final class WargaRegistrationService
             //    dikompilasi ke dalam subquery EXISTS — di PostgreSQL bentuk itu
             //    tidak sepadan nilainya dengan risiko errornya. Constraint unique
             //    tetap jaring terakhir kalau ada balapan.
-            $phoneQuery = User::where('phone', $phone);
-            if ($uid) {
+            $phoneQuery = $phone === null ? null : User::where('phone', $phone);
+            if ($phoneQuery !== null && $uid) {
                 // Sertakan baris ber-firebase_uid NULL: `!=` biasa mengecualikan
                 // NULL di SQL, sehingga konflik phone dengan akun non-Google
                 // lolos pre-check (dan hanya tertangkap unique index).
@@ -78,7 +82,7 @@ final class WargaRegistrationService
                 });
             }
 
-            if ($phoneQuery->lockForUpdate()->first() !== null) {
+            if ($phoneQuery?->lockForUpdate()->first() !== null) {
                 throw ApiError::httpFail('Nomor telepon sudah terdaftar.', 422, 'REGISTRATION_CONFLICT');
             }
 

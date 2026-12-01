@@ -52,9 +52,16 @@ final class WargaAccountGuard
      *
      * @throws HttpResponseException
      */
-    public static function applyOnboarding(User $user, string $phone, string $uid): void
+    /**
+     * Lengkapi akun yang sudah ada (jalur Google).
+     *
+     * `$phone` boleh null: akun Google baru dibuat tanpa nomor telepon (kolomnya
+     * nullable) dan nomornya dilengkapi belakangan lewat `POST /auth/phone`.
+     * Bila `$phone` null, nomor yang sudah tersimpan tidak disentuh.
+     */
+    public static function applyOnboarding(User $user, ?string $phone, string $uid): void
     {
-        if (filled($user->phone) && $user->phone !== $phone) {
+        if (filled($phone) && filled($user->phone) && $user->phone !== $phone) {
             throw ApiError::httpFail(
                 'Nomor telepon akun sudah terisi.',
                 409,

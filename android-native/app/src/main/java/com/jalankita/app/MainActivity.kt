@@ -50,7 +50,6 @@ import com.jalankita.app.feature.auth.LoginScreen
 import com.jalankita.app.feature.auth.ForgotPasswordScreen
 import com.jalankita.app.feature.auth.OnboardingScreen
 import com.jalankita.app.feature.auth.OtpScreen
-import com.jalankita.app.feature.auth.PhoneRequiredScreen
 import com.jalankita.app.feature.auth.RegisterScreen
 import com.jalankita.app.feature.auth.SessionState
 import com.jalankita.app.feature.home.DashboardScreen
@@ -307,68 +306,55 @@ private fun Root(vm: AuthViewModel = viewModel()) {
         // Warga → WargaScaffold (/warga/* saja); supervisor → SupervisorScaffold
         // (endpoint triase supervisor); sisanya → MainScaffold petugas.
         is SessionState.Authenticated -> {
-            if (s.user.role == UserRole.WARGA && s.user.needsPhone) {
-                // Sesi warga lama tanpa phone: backend memblokir endpoint warga
-                // (PHONE_REQUIRED), jadi tampilkan form phone sebelum scaffold.
-                LaunchedEffect(s.user.id) {
-                    LocationTracking.stop(context)
-                    sessionNotifVm.clear()
-                }
-                androidx.activity.compose.BackHandler {
-                    vm.logout()
-                }
-                PhoneRequiredScreen(
-                    vm = vm,
-                    user = s.user,
-                    onCancel = vm::logout,
-                )
-            } else {
-                // Ganti user (termasuk login pertama) → buang state milik user lama.
-                LaunchedEffect(s.user.id) {
-                    sessionNotifVm.clear()
-                }
-                when (s.user.role) {
-                    UserRole.WARGA -> {
-                        var wargaScreen by remember(s.user.id) {
-                            mutableStateOf(WargaScreen.BERANDA)
-                        }
-                        WargaScaffold(
-                            user = s.user,
-                            authVm = vm,
-                            wargaScreen = wargaScreen,
-                            onNavigate = { wargaScreen = it },
-                            deepLinkReportId = pendingReportId,
-                            onDeepLinkConsumed = ::consumeDeepLink,
-                            openQueue = pendingQueue,
-                        )
+            // Nomor telepon BUKAN lagi pintu masuk: akun Google dibuat dan
+            // langsung login saat itu juga, lalu nomor dilengkapi kapan saja
+            // dari tab Profil. Endpoint yang memang butuh kontak
+            // (`/warga/reports*`) tetap dijaga middleware `ensure.warga.phone`.
+            // Ganti user (termasuk login pertama) → buang state milik user lama.
+            LaunchedEffect(s.user.id) {
+                sessionNotifVm.clear()
+            }
+            when (s.user.role) {
+                UserRole.WARGA -> {
+                    var wargaScreen by remember(s.user.id) {
+                        mutableStateOf(WargaScreen.BERANDA)
                     }
+                    WargaScaffold(
+                        user = s.user,
+                        authVm = vm,
+                        wargaScreen = wargaScreen,
+                        onNavigate = { wargaScreen = it },
+                        deepLinkReportId = pendingReportId,
+                        onDeepLinkConsumed = ::consumeDeepLink,
+                        openQueue = pendingQueue,
+                    )
+                }
 
-                    UserRole.SUPERVISOR -> {
-                        var supervisorScreen by remember(s.user.id) {
-                            mutableStateOf(SupervisorScreen.BERANDA)
-                        }
-                        SupervisorScaffold(
-                            user = s.user,
-                            authVm = vm,
-                            screen = supervisorScreen,
-                            onNavigate = { supervisorScreen = it },
-                            deepLinkReportId = pendingReportId,
-                            onDeepLinkConsumed = ::consumeDeepLink,
-                        )
+                UserRole.SUPERVISOR -> {
+                    var supervisorScreen by remember(s.user.id) {
+                        mutableStateOf(SupervisorScreen.BERANDA)
                     }
+                    SupervisorScaffold(
+                        user = s.user,
+                        authVm = vm,
+                        screen = supervisorScreen,
+                        onNavigate = { supervisorScreen = it },
+                        deepLinkReportId = pendingReportId,
+                        onDeepLinkConsumed = ::consumeDeepLink,
+                    )
+                }
 
-                    else -> {
-                        MainScaffold(
-                            user = s.user,
-                            authVm = vm,
-                            mainScreen = mainScreen,
-                            onNavigate = { mainScreen = it },
-                            deepLinkReportId = pendingReportId,
-                            deepLinkAssignmentId = pendingAssignmentId,
-                            onDeepLinkConsumed = ::consumeDeepLink,
-                            openQueue = pendingQueue,
-                        )
-                    }
+                else -> {
+                    MainScaffold(
+                        user = s.user,
+                        authVm = vm,
+                        mainScreen = mainScreen,
+                        onNavigate = { mainScreen = it },
+                        deepLinkReportId = pendingReportId,
+                        deepLinkAssignmentId = pendingAssignmentId,
+                        onDeepLinkConsumed = ::consumeDeepLink,
+                        openQueue = pendingQueue,
+                    )
                 }
             }
         }

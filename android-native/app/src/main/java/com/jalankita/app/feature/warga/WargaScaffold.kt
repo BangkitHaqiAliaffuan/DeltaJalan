@@ -67,6 +67,12 @@ fun WargaScaffold(
     val notifVm: NotifViewModel = viewModel()
     var notifReturn by remember { mutableStateOf(WargaScreen.BERANDA) }
     val snackbar = remember { SnackbarHostState() }
+    // Pelengkap nomor telepon (akun Google baru) — opsional, tidak memblokir.
+    var showPhoneDialog by remember { mutableStateOf(false) }
+    var phoneReminderClosed by remember(user.id) { mutableStateOf(false) }
+    LaunchedEffect(user.needsPhone) {
+        if (!user.needsPhone) showPhoneDialog = false
+    }
 
     fun openDetail(id: String) {
         // Rekam tab asal saja — deep-link beruntun tidak boleh menimpa.
@@ -239,6 +245,18 @@ fun WargaScaffold(
             ) { inner ->
                 when (wargaScreen) {
                     WargaScreen.BERANDA -> Column(Modifier.padding(inner)) {
+                        // Akun Google baru boleh langsung masuk tanpa nomor, tetapi
+                        // laporan belum bisa dikirim sebelum nomor diisi. Ingatkan
+                        // sekali di Beranda; bisa ditutup kapan saja.
+                        if (user.needsPhone && !phoneReminderClosed) {
+                            PhoneReminderBanner(
+                                onLengkapi = {
+                                    authVm.onOnboardingPhoneChange("")
+                                    showPhoneDialog = true
+                                },
+                                onDismiss = { phoneReminderClosed = true },
+                            )
+                        }
                         val antrean by queueVm.semua.collectAsState()
                         QueueBanner(
                             jumlah = antrean.count { !it.isFailed },
@@ -274,11 +292,27 @@ fun WargaScaffold(
                         versionName = BuildConfig.VERSION_NAME,
                         logoutBusy = authVm.logoutBusy,
                         onLogout = authVm::logout,
+                        // Akun Google boleh masuk tanpa nomor; ajakan melengkapi
+                        // muncul di Profil, bukan sebagai dinding setelah login.
+                        onLengkapiPhone = if (user.needsPhone) {
+                            {
+                                authVm.onOnboardingPhoneChange("")
+                                showPhoneDialog = true
+                            }
+                        } else {
+                            null
+                        },
                         modifier = Modifier.padding(inner),
                     )
                     else -> Unit
                 }
             }
         }
+    }
+
+    // Dialog di atas konten apa pun (bukan layar penuh): warga tetap bisa
+    // melewati dan mengisi nanti dari tab Profil.
+    if (showPhoneDialog) {
+        PhoneCompletionDialog(vm = authVm, onDismiss = { showPhoneDialog = false })
     }
 }

@@ -40,24 +40,78 @@ class GoogleAuthTest extends TestCase
         ]);
     }
 
-    public function test_user_google_baru_mendapat_onboarding_tanpa_dibuat_di_database(): void
+    /**
+     * Token onboarding milik jalur LAMA (legacy). `login()` tidak lagi
+     * menerbitkannya — akun Google sekarang langsung dibuat saat login — tetapi
+     * endpoint `complete` masih melayani APK lama yang memegang token hidup.
+     */
+    private function seedOnboardingToken(string $uid = 'firebase-uid-1', array $overrides = []): string
+    {
+        $token = Str::random(64);
+        Cache::put('google_onboarding:'.hash('sha256', $token), array_merge([
+            'firebase_uid' => $uid,
+            'email' => 'warga.google@example.com',
+            'name' => 'Warga Google',
+            'user_id' => null,
+            'is_new_user' => true,
+        ], $overrides), now()->addMinutes(15));
+
+        return $token;
+    }
+
+    public function test_user_google_baru_langsung_dibuat_dan_login(): void
     {
         $this->fakeGoogle();
 
         $response = $this->googleLogin();
 
+        // Tidak ada `needs_onboarding`: akun langsung ada dan token langsung
+        // diterbitkan, jadi aplikasi tidak perlu form pendaftaran apa pun.
         $response->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('needs_onboarding', true)
-            ->assertJsonPath('is_new_user', true)
-            ->assertJsonPath('missing_fields', ['phone', 'password'])
-            ->assertJsonPath('profile.name', 'Warga Google')
-            ->assertJsonPath('profile.email', 'warga.google@example.com')
-            ->assertJsonStructure(['onboarding_token']);
+            ->assertJsonPath('needs_onboarding', false)
+            ->assertJsonPath('user.role', 'warga')
+            ->assertJsonPath('user.name', 'Warga Google')
+            ->assertJsonPath('user.email', 'warga.google@example.com')
+            ->assertJsonPath('user.phone', null)
+            ->assertJsonPath('user.needs_phone', true)
+            ->assertJsonPath('user.email_verified', true)
+            ->assertJsonStructure(['token', 'user' => ['id']]);
 
-        $this->assertDatabaseMissing('users', [
-            'email' => 'warga.google@example.com',
-        ]);
+        $user = User::where('email', 'warga.google@example.com')->firstOrFail();
+
+        $this->assertSame('firebase-uid-1', $user->firebase_uid);
+        $this->assertNull($user->phone, 'Nomor telepon dilengkapi belakangan, bukan syarat login.');
+        $this->assertNotNull($user->email_verified_at, 'Email Google sudah terverifikasi.');
+        $this->assertNotEmpty($response->json('token'));
+
+        // Password acak 32 karakter: tidak bisa ditebak, tidak dipakai login.
+        $this->assertTrue(Hash::isHashed($user->password));
+    }
+
+    public function test_login_google_berulang_tidak_menduplikasi_akun(): void
+    {
+        $this->fakeGoogle();
+        $userId = $this->googleLogin()->assertOk()->json('user.id');
+
+        $this->fakeGoogle();
+        $this->googleLogin()->assertOk()
+            ->assertJsonPath('user.id', $userId)
+            ->assertJsonPath('needs_onboarding', false);
+
+        $this->assertSame(1, User::where('firebase_uid', 'firebase-uid-1')->count());
+    }
+
+    public function test_nomor_telepon_dilengkapi_setelah_login_google(): void
+    {
+        $this->fakeGoogle();
+        $token = $this->googleLogin()->assertOk()->json('token');
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/auth/phone', ['phone' => '081234567890'])
+            ->assertOk()
+            ->assertJsonPath('user.phone', '081234567890')
+            ->assertJsonPath('user.needs_phone', false);
     }
 
     /**
@@ -68,9 +122,7 @@ class GoogleAuthTest extends TestCase
     {
         $this->fakeGoogle();
 
-        $onboardingToken = $this->googleLogin()
-            ->assertOk()
-            ->json('onboarding_token');
+        $onboardingToken = $this->seedOnboardingToken();
 
         $response = $this->postJson('/api/auth/google/complete', [
             'onboarding_token' => $onboardingToken,
@@ -142,8 +194,7 @@ class GoogleAuthTest extends TestCase
 
     public function test_complete_google_tanpa_password_ditolak(): void
     {
-        $this->fakeGoogle();
-        $token = $this->googleLogin()->json('onboarding_token');
+        $token = $this->seedOnboardingToken();
 
         $this->postJson('/api/auth/google/complete', [
             'onboarding_token' => $token,
@@ -156,8 +207,7 @@ class GoogleAuthTest extends TestCase
 
     public function test_complete_google_password_tidak_cocok_ditolak(): void
     {
-        $this->fakeGoogle();
-        $token = $this->googleLogin()->json('onboarding_token');
+        $token = $this->seedOnboardingToken();
 
         $this->postJson('/api/auth/google/complete', [
             'onboarding_token' => $token,
@@ -178,7 +228,7 @@ class GoogleAuthTest extends TestCase
         ]);
 
         $this->fakeGoogle();
-        $token = $this->googleLogin()->json('onboarding_token');
+        $token = $this->seedOnboardingToken();
 
         $this->postJson('/api/auth/google/complete', [
             'onboarding_token' => $token,
@@ -208,8 +258,7 @@ class GoogleAuthTest extends TestCase
 
     public function test_onboarding_token_kedaluwarsa_ditolak(): void
     {
-        $this->fakeGoogle();
-        $token = $this->googleLogin()->json('onboarding_token');
+        $token = $this->seedOnboardingToken();
 
         $this->travel(16)->minutes();
 
@@ -250,7 +299,7 @@ class GoogleAuthTest extends TestCase
         $this->assertSame($originalPassword, $user->password);
     }
 
-    public function test_warga_lama_tanpa_phone_hanya_diminta_phone_dan_password_tidak_berubah(): void
+    public function test_warga_lama_tanpa_phone_tetap_langsung_login(): void
     {
         $user = User::factory()->create([
             'role' => 'warga',
@@ -265,20 +314,21 @@ class GoogleAuthTest extends TestCase
             name: 'Nama Google',
         );
 
-        $response = $this->googleLogin()
+        // Tanpa nomor telepon pun login langsung dapat token: nomor hanya
+        // pelengkap profil, bukan syarat masuk.
+        $token = $this->googleLogin()
             ->assertOk()
-            ->assertJsonPath('needs_onboarding', true)
-            ->assertJsonPath('is_new_user', false)
-            ->assertJsonPath('missing_fields', ['phone']);
+            ->assertJsonPath('needs_onboarding', false)
+            ->assertJsonPath('user.id', $user->id)
+            ->assertJsonPath('user.phone', null)
+            ->assertJsonPath('user.needs_phone', true)
+            ->json('token');
 
-        $this->postJson('/api/auth/google/complete', [
-            'onboarding_token' => $response->json('onboarding_token'),
-            'phone' => '081234567891',
-        ])->assertOk()
-            ->assertJsonPath('user.phone', '081234567891');
+        $this->assertNotEmpty($token);
 
         $user->refresh();
-        $this->assertTrue(Hash::check('passwordlama', $user->password));
+        $this->assertTrue(Hash::check('passwordlama', $user->password), 'Sandi lama tidak diubah.');
+        $this->assertSame('firebase-uid-tanpa-phone', $user->firebase_uid);
     }
 
     public function test_akun_staff_ditolak(): void

@@ -33,7 +33,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.jalankita.app.core.network.UserDto
 import com.jalankita.app.ui.components.AppIcon
 import com.jalankita.app.ui.components.safeContentPadding
 import com.jalankita.app.ui.components.BrandBackground
@@ -52,10 +51,13 @@ import com.jalankita.app.ui.theme.BrandBlue
 import com.jalankita.app.ui.theme.DeltaJalanTypography
 
 /**
- * Onboarding setelah login Google.
+ * Onboarding setelah login Google — HANYA jalur legacy.
  *
- * Akun baru wajib phone + password; akun lama yang belum punya phone hanya
- * diminta phone. Nama/email read-only karena berasal dari klaim Firebase.
+ * Backend sekarang membuat akun dan menerbitkan token langsung di
+ * `/auth/google`, jadi layar ini tidak lagi muncul pada alur normal. Ia tetap
+ * ada sebagai jaring pengaman bila server yang lebih lama (belum diperbarui)
+ * masih membalas `needs_onboarding`, mis. saat APK baru dipasang sebelum
+ * deploy backend.
  */
 @Composable
 fun OnboardingScreen(
@@ -77,28 +79,6 @@ fun OnboardingScreen(
         showPassword = state.isNewUser,
         submitLabel = if (state.isNewUser) "Buat Akun" else "Simpan Nomor",
         onSubmit = vm::completeOnboarding,
-        onCancel = onCancel,
-        modifier = modifier,
-    )
-}
-
-/** Untuk sesi Sanctum lama (login password) yang belum punya nomor telepon. */
-@Composable
-fun PhoneRequiredScreen(
-    vm: AuthViewModel,
-    user: UserDto,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    OnboardingContent(
-        vm = vm,
-        title = "Lengkapi Nomor Telepon",
-        subtitle = "Nomor telepon wajib dilengkapi sebelum menggunakan fitur warga.",
-        name = user.name,
-        email = user.email.orEmpty(),
-        showPassword = false,
-        submitLabel = "Simpan Nomor",
-        onSubmit = vm::completePhone,
         onCancel = onCancel,
         modifier = modifier,
     )

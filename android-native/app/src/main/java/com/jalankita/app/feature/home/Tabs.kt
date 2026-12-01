@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import com.jalankita.app.ui.components.BrandPrimaryButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -49,6 +50,7 @@ import com.jalankita.app.feature.home.components.formatDateShort
 import com.jalankita.app.ui.theme.BrandBlue
 import com.jalankita.app.ui.theme.TextDark
 import com.jalankita.app.ui.theme.TextMuted
+import com.jalankita.app.ui.theme.WarningAmber
 
 
 /** Filter status untuk tab Laporan — nilai dikirim apa adanya ke ?status= (server case-insensitive). */
@@ -187,6 +189,8 @@ fun ProfilScreen(
     versionName: String,
     logoutBusy: Boolean,
     onLogout: () -> Unit,
+    /** Non-null ⇒ tampilkan ajakan melengkapi nomor telepon (akun Google baru). */
+    onLengkapiPhone: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -228,6 +232,48 @@ fun ProfilScreen(
                 user.teamName?.let { Text("Tim: $it", color = TextDark, fontSize = 14.sp) }
                 user.email?.let { Text(it, color = TextDark, fontSize = 14.sp) }
                 user.phone?.let { Text(it, color = TextDark, fontSize = 14.sp) }
+            }
+        }
+        // Akun Google baru boleh masuk tanpa nomor telepon, tetapi backend
+        // menolak `/warga/reports*` tanpa nomor (`PHONE_REQUIRED`). Kartu ini
+        // satu-satunya tempat melengkapinya tanpa memblokir login.
+        if (onLengkapiPhone != null && user.phone.isNullOrBlank()) {
+            item(key = "phone") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFFFFBEB))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            AppIcon.Phone,
+                            contentDescription = null,
+                            tint = WarningAmber,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Nomor telepon belum diisi",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextDark,
+                        )
+                    }
+                    Text(
+                        "Nomor dipakai petugas untuk menghubungi Anda soal laporan. " +
+                            "Tanpa nomor, laporan belum bisa dikirim.",
+                        color = TextMuted,
+                        fontSize = 12.sp,
+                    )
+                    BrandPrimaryButton(
+                        text = "Lengkapi nomor",
+                        onClick = onLengkapiPhone,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
         item(key = "version") {

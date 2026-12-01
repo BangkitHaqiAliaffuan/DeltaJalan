@@ -9,7 +9,6 @@ use App\Services\WargaRegistrationService;
 use App\Support\ApiError;
 use App\Support\PhoneNumber;
 use App\Support\UserPayload;
-use App\Support\VerifiedFirebaseUser;
 use App\Support\WargaAccountGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -23,10 +22,12 @@ use Kreait\Firebase\Exception\Auth\FailedToVerifyToken;
 
 class GoogleAuthController extends Controller
 {
-    private const ONBOARDING_TTL_MINUTES = 15;
-
-    public function login(Request $request, FirebaseTokenVerifier $verifier, SanctumTokenService $tokens): JsonResponse
-    {
+    public function login(
+        Request $request,
+        FirebaseTokenVerifier $verifier,
+        SanctumTokenService $tokens,
+        WargaRegistrationService $registrations,
+    ): JsonResponse {
         $validated = $request->validate([
             'firebase_token' => ['required', 'string', 'max:4096'],
         ]);
@@ -56,7 +57,40 @@ class GoogleAuthController extends Controller
         }
 
         if (! $user) {
-            return $this->onboardingResponse($identity, null);
+            // ── Akun Google baru: dibuat DAN langsung login ────────────────
+            // Email sudah dibuktikan Firebase (klaim `email_verified`
+            // diperiksa di atas), jadi tidak ada langkah verifikasi tambahan
+            // dan tidak perlu form pendaftaran.
+            //
+            // Nomor telepon sengaja TIDAK diminta di sini: kolomnya nullable
+            // dan pengguna melengkapinya kapan saja dari Profil
+            // (`POST /auth/phone`). Endpoint warga yang butuh kontak tetap
+            // dijaga middleware `ensure.warga.phone`, jadi laporan tidak bisa
+            // dikirim tanpa nomor.
+            //
+            // Password acak 32 karakter = akun ini tidak bisa dipakai login
+            // email+sandi sampai pengguna menggantinya (pola sama dengan
+            // pembuatan warga dari jalur Telegram).
+            try {
+                $user = $registrations->create([
+                    'name' => $this->safeName($identity->name, $identity->email),
+                    'email' => $identity->email,
+                    'phone' => null,
+                    'password_hash' => Hash::make(Str::random(32)),
+                    'registration_ip' => $request->ip(),
+                    'firebase_uid' => $identity->uid,
+                ], $request->ip());
+            } catch (QueryException $e) {
+                Log::warning('Google auth: gagal membuat akun warga.', ['error' => $e->getMessage()]);
+
+                return $this->fail(
+                    'Akun Google tidak dapat dibuat saat ini. Coba lagi.',
+                    422,
+                    'GOOGLE_ACCOUNT_CONFLICT',
+                );
+            }
+
+            return $this->tokenResponse($user, 'Akun berhasil dibuat. Selamat datang!', $tokens);
         }
 
         if ($user->role !== 'warga') {
@@ -80,13 +114,17 @@ class GoogleAuthController extends Controller
             ])->save();
         }
 
-        if (blank($user->phone)) {
-            return $this->onboardingResponse($identity, $user);
-        }
-
+        // Akun lama tanpa nomor telepon tetap langsung masuk — bukan onboarding.
+        // Nomor telepon bersifat pelengkap profil, bukan syarat login.
         return $this->tokenResponse($user, 'Login berhasil.', $tokens);
     }
 
+    /**
+     * @deprecated Klien baru tidak lagi memakai langkah ini: `login()` sudah
+     *     membuat akun dan menerbitkan token Sanctum. Endpoint dipertahankan
+     *     hanya agar APK lama yang masih memegang `onboarding_token` hidup
+     *     (TTL 15 menit) tidak gagal di tengah proses rilis.
+     */
     public function complete(Request $request, WargaRegistrationService $registrations, SanctumTokenService $tokens): JsonResponse
     {
         $validated = $request->validate([
@@ -184,38 +222,6 @@ class GoogleAuthController extends Controller
         return $this->tokenResponse($user, 'Pendaftaran berhasil.', $tokens);
     }
 
-    private function onboardingResponse(VerifiedFirebaseUser $identity, ?User $user): JsonResponse
-    {
-        $token = Str::random(64);
-        $isNewUser = $user === null;
-        $displayName = $isNewUser
-            ? $this->safeName($identity->name, $identity->email)
-            : $user->name;
-
-        Cache::put($this->cacheKey($token), [
-            'firebase_uid' => $identity->uid,
-            'email' => $identity->email,
-            'name' => $displayName,
-            'user_id' => $user?->id,
-            'is_new_user' => $isNewUser,
-        ], now()->addMinutes(self::ONBOARDING_TTL_MINUTES));
-
-        return response()->json([
-            'success' => true,
-            'message' => $isNewUser
-                ? 'Lengkapi nomor telepon dan kata sandi untuk membuat akun.'
-                : 'Lengkapi nomor telepon akun Anda.',
-            'needs_onboarding' => true,
-            'is_new_user' => $isNewUser,
-            'missing_fields' => $isNewUser ? ['phone', 'password'] : ['phone'],
-            'onboarding_token' => $token,
-            'profile' => [
-                'name' => $displayName,
-                'email' => $isNewUser ? $identity->email : $user->email,
-            ],
-        ], 200);
-    }
-
     private function tokenResponse(User $user, string $message, SanctumTokenService $tokens): JsonResponse
     {
         $token = $tokens->issue($user);
@@ -242,6 +248,7 @@ class GoogleAuthController extends Controller
         return $name !== '' ? Str::limit($name, 100, '') : 'Warga';
     }
 
+    /** Kunci cache `onboarding_token` milik jalur legacy {@see complete()}. */
     private function cacheKey(string $token): string
     {
         return 'google_onboarding:'.hash('sha256', $token);
