@@ -1,5 +1,6 @@
 package com.jalankita.app.feature.supervisor
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -130,14 +132,24 @@ fun NativeInspectionReviewScreen(
     if (showActions && selectedId != null) {
         val selected = vm.results.firstOrNull { it.id == selectedId }
         val reasonMissing = notes.trim().length < MIN_REVIEW_NOTES
+        val memproses = vm.reviewingId == selectedId
         val busy = vm.loading
 
+        // Dialog ditutup hanya setelah item benar-benar hilang dari daftar
+        // (= server menerima keputusan). Sebelumnya dialog langsung ditutup
+        // saat tombol ditekan, sehingga kegagalan (mis. 403/422) tidak terlihat.
+        LaunchedEffect(vm.results.size) {
+            if (vm.results.none { it.id == selectedId }) {
+                showActions = false
+                vm.consumeActionError()
+            }
+        }
+
         JkDialog(
-        title = "Keputusan Review Inspeksi",
+        title = "Keputusan Hasil Inspeksi",
+        subtitle = selected?.report?.reportCode,
         onDismissRequest = { if (!busy) showActions = false },
-        // Dialog ini hanya punya SATU tombol ("Tutup"): tidak ada aksi
-        // memutuskan di sini, keputusan diambil dari daftar hasil.
-        primaryLabel = "Tutup",
+        primaryLabel = if (memproses) "Memproses…" else "Tutup",
         showSecondary = false,
         onPrimary = { showActions = false },
         primaryEnabled = !busy,
@@ -226,49 +238,72 @@ fun NativeInspectionReviewScreen(
         minLines = 2,
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Button(
-        onClick = {
-        vm.review(selectedId!!, InspectionReviewAction.ACCEPT, notes.ifBlank { null })
-        showActions = false
-        },
-        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
-        enabled = !busy,
-        modifier = Modifier.fillMaxWidth(),
-        ) { Text("Terima Hasil Inspeksi") }
-
-        Button(
-        onClick = {
-        vm.review(selectedId!!, InspectionReviewAction.RETURN, notes)
-        showActions = false
-        },
-        colors = ButtonDefaults.buttonColors(containerColor = WarningAmber),
-        enabled = !busy && !reasonMissing,
-        modifier = Modifier.fillMaxWidth(),
-        ) { Text("Kembalikan ke Petugas") }
-
-        Button(
-        onClick = {
-        vm.review(selectedId!!, InspectionReviewAction.REINSPECT, notes)
-        showActions = false
-        },
-        colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
-        enabled = !busy && !reasonMissing,
-        modifier = Modifier.fillMaxWidth(),
-        ) { Text("Minta Inspeksi Ulang") }
-
-        Button(
-        onClick = {
-        vm.review(selectedId!!, InspectionReviewAction.REJECT, notes)
-        showActions = false
-        },
-        colors = ButtonDefaults.buttonColors(containerColor = ErrorRed),
-        enabled = !busy && !reasonMissing,
-        modifier = Modifier.fillMaxWidth(),
-        ) { Text("Tolak Laporan") }
-        }
+        // ── Keputusan ────────────────────────────────────────────────────
+        // Satu aksi utama (terima), lalu kelompok "perlu tindakan petugas",
+        // lalu aksi merusak yang dipisah garis. Urutan ini mengikuti tingkat
+        // risiko keputusan supaya supervisor tidak salah tekan.
+        vm.actionError?.let { pesan ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFFEF2F2))
+                    .border(1.dp, Color(0xFFFECACA), RoundedCornerShape(8.dp))
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(AppIcon.Warning, contentDescription = null, tint = ErrorRed, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(pesan, color = ErrorRed, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            }
         }
 
+        Button(
+            onClick = { vm.review(selectedId!!, InspectionReviewAction.ACCEPT, notes.ifBlank { null }) },
+            colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (memproses) "Memproses…" else "Terima Hasil Inspeksi", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+
+        HorizontalDivider(color = Color(0xFFE2E8F0))
+        Text(
+            "Perlu tindakan petugas (catatan wajib)",
+            color = TextMuted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        OutlinedButton(
+            onClick = { vm.review(selectedId!!, InspectionReviewAction.RETURN, notes) },
+            enabled = !busy && !reasonMissing,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, WarningAmber),
+        ) {
+            Text("Kembalikan untuk diperbaiki", color = WarningAmber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        OutlinedButton(
+            onClick = { vm.review(selectedId!!, InspectionReviewAction.REINSPECT, notes) },
+            enabled = !busy && !reasonMissing,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, BrandBlue),
+        ) {
+            Text("Minta inspeksi ulang", color = BrandBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+
+        HorizontalDivider(color = Color(0xFFE2E8F0))
+        OutlinedButton(
+            onClick = { vm.review(selectedId!!, InspectionReviewAction.REJECT, notes) },
+            enabled = !busy && !reasonMissing,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, ErrorRed),
+        ) {
+            Text("Tolak laporan", color = ErrorRed, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        }
     }
     }
 }

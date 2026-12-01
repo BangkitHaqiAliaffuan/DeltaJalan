@@ -1,11 +1,13 @@
 package com.jalankita.app.feature.supervisor
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -104,7 +108,14 @@ fun SupervisorDetailScreen(
     var showTeamPicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(reportId) { if (reportId.isNotBlank()) vm.loadDetail(reportId) }
-    LaunchedEffect(vm.needsTeam) { if (vm.needsTeam) showTeamPicker = true }
+    LaunchedEffect(vm.needsTeam) {
+        if (vm.needsTeam) {
+            // Server butuh tim eksplisit: tutup dialog persetujuan lebih dulu,
+            // supaya pemilih tim tidak menumpuk di atasnya (dua dialog sekaligus).
+            showApprove = false
+            showTeamPicker = true
+        }
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         // ── Header bar: back + "Detail Laporan" + kode di kanan ──
@@ -144,14 +155,24 @@ fun SupervisorDetailScreen(
                 onBack = onBack,
             )
 
-            else -> SupervisorDetailBody(
-                d = vm.detail!!,
-                onApprove = { showApprove = true },
-                onTolak = { showTolak = true },
-                onConfirmAi = { vm.confirmAi(vm.detail!!.id) { onBack() } },
-                onBack = onBack,
-                onQueueInspection = onQueueInspection,
-            )
+            else -> {
+                val d = vm.detail!!
+                // Konten boleh digulir, aksi tetap menempel di bawah layar.
+                Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    SupervisorDetailBody(
+                        d = d,
+                        onQueueInspection = onQueueInspection,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SupervisorActionBar(
+                        d = d,
+                        busy = vm.actionBusy,
+                        onApprove = { showApprove = true },
+                        onTolak = { showTolak = true },
+                        onConfirmAi = { vm.confirmAi(d.id) { onBack() } },
+                    )
+                }
+            }
         }
     }
 
@@ -201,11 +222,8 @@ fun SupervisorDetailScreen(
 @Composable
 private fun SupervisorDetailBody(
     d: SupervisorReportDetail,
-    onApprove: () -> Unit,
-    onTolak: () -> Unit,
-    onConfirmAi: () -> Unit,
-    onBack: () -> Unit,
     onQueueInspection: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     // Foto yang dibuka layar penuh. Daftar URL-nya disusun sekali agar urutan
     // geser sama dengan urutan kartu di layar.
@@ -228,7 +246,7 @@ private fun SupervisorDetailBody(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = safeContentPaddingValues(horizontal = 0.dp, vertical = 16.dp),
     ) {
@@ -420,8 +438,12 @@ private fun SupervisorDetailBody(
             }
         }
 
-        // ── Footer aksi (role-aware) ──
-        item { DetailFooter(d, onApprove = onApprove, onTolak = onTolak, onConfirmAi = onConfirmAi, onBack = onBack) }
+        // ── Footer aksi dipindah ke bilah tetap di bawah layar ──
+        // Sebelumnya tombol Setujui/Tolak berada di ujung gulungan: supervisor
+        // harus menggulir seluruh detail dulu, dan tombol "Kembali" dobel dengan
+        // panah kembali di header. Sekarang aksi selalu terlihat (lihat
+        // SupervisorActionBar) dan konten diberi ruang bawah agar tidak tertutup.
+        item { Spacer(Modifier.height(8.dp)) }
     }
 }
 
@@ -850,54 +872,99 @@ private fun DuplicateCard(
     }
 }
 
-/** Footer aksi per-status — port renderFooter detail-report.tsx:458-673. */
+/**
+ * Bilah aksi tetap di bawah layar detail.
+ *
+ * Aturan visual:
+ * - Setujui = tombol utama biru (aksi positif utama).
+ * - Tolak   = tombol outline merah (aksi merusak, tidak boleh terlihat sama
+ *   dengan tombol netral seperti dulu).
+ * - Tidak ada tombol "Kembali": panah di header sudah menangani navigasi.
+ * - Status non-aksi menampilkan satu baris info, bukan tiga tombol penuh.
+ */
 @Composable
-private fun DetailFooter(
+private fun SupervisorActionBar(
     d: SupervisorReportDetail,
+    busy: Boolean,
     onApprove: () -> Unit,
     onTolak: () -> Unit,
     onConfirmAi: () -> Unit,
-    onBack: () -> Unit,
 ) {
     val status = d.status
-    Column(modifier = Modifier.fillMaxWidth()) {
-        when {
-            status == "Menunggu Review" || status == "Ditinjau" -> {
-                BrandPrimaryButton("Setujui & Tugaskan Tim", onClick = onApprove, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BrandSecondaryButton("Tolak", onClick = onTolak, modifier = Modifier.weight(1f))
-                    BrandSecondaryButton("Kembali", onClick = onBack, modifier = Modifier.weight(1f))
+    val perluKeputusan = status == "Menunggu Review" || status == "Ditinjau"
+    val perluKonfirmasiAi = status == "Hasil AI"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color.White)
+            .navigationBarsPadding(),
+    ) {
+        HorizontalDivider(color = DividerLine, thickness = 1.dp)
+        if (perluKeputusan) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Tolak di kiri sebagai outline merah: sengaja lebih kecil
+                // porsinya agar tidak mendorong aksi utama, tetapi tetap
+                // mudah dijangkau (min 48 dp tinggi sentuh).
+                OutlinedButton(
+                    onClick = onTolak,
+                    enabled = !busy,
+                    border = BorderStroke(1.dp, ErrorRed),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Text("Tolak", color = ErrorRed, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
+                BrandPrimaryButton(
+                    text = "Setujui & Tugaskan",
+                    onClick = onApprove,
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            status == "Hasil AI" -> {
-                BrandPrimaryButton("Konfirmasi & Tugaskan Tim", onClick = onConfirmAi, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(6.dp))
-                WarningBox(
-                    "Bila tim tak terpetakan, arahkan ke penugasan manual (tak ada retry di endpoint ini).",
+        } else if (perluKonfirmasiAi) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "Hasil AI belum dikonfirmasi. Konfirmasi akan menugaskan tim otomatis.",
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                )
+                BrandPrimaryButton(
+                    text = "Konfirmasi & Tugaskan",
+                    onClick = onConfirmAi,
+                    enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(6.dp))
-                BrandSecondaryButton("Kembali", onClick = onBack, modifier = Modifier.fillMaxWidth())
             }
-            status == "Disetujui" -> {
-                InfoBox(
-                    "Tim pelapor telah ditugaskan. Menunggu tim memulai pengerjaan.",
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(6.dp))
-                BrandSecondaryButton("Kembali", onClick = onBack, modifier = Modifier.fillMaxWidth())
-            }
-            status == "Ditugaskan" -> {
-                InfoBox("Menunggu tim satgas memulai pengerjaan.", modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(6.dp))
-                BrandSecondaryButton("Kembali", onClick = onBack, modifier = Modifier.fillMaxWidth())
-            }
-            else -> {
-                InfoBox("Laporan dalam status \"$status\" — hanya pemantauan.", modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(6.dp))
-                BrandSecondaryButton("Kembali", onClick = onBack, modifier = Modifier.fillMaxWidth())
-            }
+        } else {
+            Text(
+                text = when (status) {
+                    // `Disetujui` bisa berarti dua hal berbeda: sudah punya tim
+                    // (menunggu mulai) atau belum punya tim sama sekali (data lama
+                    // hasil inspeksi). Pesan lama "tim telah ditugaskan" salah
+                    // untuk kasus kedua dan membuat supervisor mengira beres.
+                    "Disetujui" -> if (d.assignedTeamId == null) {
+                        "Disetujui tanpa tim pelaksana — perlu penugasan manual."
+                    } else {
+                        "Menunggu tim ${d.assignedTeamName ?: "satgas"} mulai mengerjakan."
+                    }
+                    "Ditugaskan" -> "Menunggu tim ${d.assignedTeamName ?: "satgas"} memulai pengerjaan."
+                    "Sedang Diperbaiki" -> "Pekerjaan sedang berjalan di lapangan."
+                    "Selesai" -> "Laporan sudah selesai diperbaiki."
+                    "Ditolak" -> "Laporan ditolak — tidak ada tindakan lanjutan."
+                    else -> "Laporan dalam status \"$status\" — hanya pemantauan."
+                },
+                color = TextMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            )
         }
     }
 }
@@ -912,33 +979,38 @@ private fun ApprovalDialog(
 ) {
     var priority by remember { mutableStateOf(detail.priority ?: "Sedang") }
     JkDialog(
-        title = "Setujui & Tugaskan Tim",
+        title = "Setujui & Tugaskan",
+        subtitle = listOfNotNull(detail.reportCode, detail.roadName).joinToString(" • ").ifBlank { null },
+        icon = AppIcon.CheckCircle,
         onDismissRequest = { if (!busy) onDismiss() },
-        primaryLabel = "Setujui & Tugaskan",
+        primaryLabel = if (busy) "Memproses…" else "Setujui & Tugaskan",
+        primaryEnabled = !busy,
         onPrimary = { onConfirm(priority) },
         secondaryLabel = "Batal",
         onSecondary = { if (!busy) onDismiss() },
     ) {
-        Column {
-        Text(
-        if (detail.source == "petugas") {
-        "Laporan akan disetujui dan ditugaskan ke tim pelapor."
-        } else {
-        "Laporan akan disetujui, dianalisis AI, dan otomatis ditugaskan ke tim satgas yang sesuai."
-        },
-        color = Color(0xFF475569),
-        fontSize = 13.sp,
-        )
-        Spacer(Modifier.height(14.dp))
-        Text("Prioritas", color = TextDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Rendah", "Sedang", "Tinggi").forEach { p ->
-        PriorityChip(p, priority == p) { priority = p }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                if (detail.source == "petugas") {
+                    "Laporan akan disetujui dan ditugaskan ke tim pelapor."
+                } else {
+                    "Laporan akan disetujui, dianalisis AI, lalu ditugaskan otomatis ke tim satgas sesuai kecamatan."
+                },
+                color = Color(0xFF475569),
+                fontSize = 13.sp,
+            )
+            Text("Prioritas", color = TextDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Rendah", "Sedang", "Tinggi").forEach { p ->
+                    PriorityChip(p, priority == p) { priority = p }
+                }
+            }
+            Text(
+                "Bila tim belum terpetakan untuk kecamatan ini, aplikasi akan meminta Anda memilih tim.",
+                color = TextMuted,
+                fontSize = 11.sp,
+            )
         }
-        }
-        }
-
     }
 }
 

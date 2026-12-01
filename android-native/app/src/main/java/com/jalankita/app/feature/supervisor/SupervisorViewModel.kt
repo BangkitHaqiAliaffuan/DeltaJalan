@@ -586,6 +586,16 @@ class SupervisorViewModel @Inject constructor(
      * (Drawer review web tidak memanggil mulai-review; status antrean tidak
      * berubah sendiri → butuh refresh eksplisit — lihat PLAN Risiko 2.)
      */
+    /**
+     * Segarkan daftar + statistik setelah supervisor memutuskan hasil inspeksi.
+     *
+     * Keputusan `accept` memindahkan laporan ke `Ditugaskan` dan `reject` ke
+     * `Ditolak` (NativeInspectionController::review). Tanpa penyegaran ini tab
+     * "Laporan Warga" masih menampilkan status lama sampai pengguna menarik
+     * layar secara manual.
+     */
+    fun refreshAfterInspectionReview() = afterTriageMutation()
+
     private fun afterTriageMutation() {
         loadReports(reset = true)
         viewModelScope.launch {

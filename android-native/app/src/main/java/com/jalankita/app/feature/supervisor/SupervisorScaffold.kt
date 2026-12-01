@@ -125,6 +125,12 @@ fun SupervisorScaffold(
     LaunchedEffect(inspectionReviewVm.error) {
         inspectionReviewVm.error?.let { snackbar.showSnackbar(it); inspectionReviewVm.consumeError() }
     }
+    // Keputusan review inspeksi mengubah status laporan (accept → Ditugaskan,
+    // reject → Ditolak). Daftar + statistik tab "Laporan Warga" ikut disegarkan
+    // agar tidak menampilkan status lama.
+    LaunchedEffect(inspectionReviewVm.lastReview) {
+        if (inspectionReviewVm.lastReview != null) vm.refreshAfterInspectionReview()
+    }
     LaunchedEffect(inspectionReviewVm.message) {
         inspectionReviewVm.message?.let { snackbar.showSnackbar(it); inspectionReviewVm.consumeMessage() }
     }
