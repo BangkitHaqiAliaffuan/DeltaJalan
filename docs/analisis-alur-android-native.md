@@ -26,7 +26,13 @@ berkas:baris. Belum ada perubahan kode.
 
 ---
 
-## A1 (Tinggi) — Laporan macet setelah inspeksi diterima
+## A1 (Tinggi) — Laporan macet setelah inspeksi diterima — **SUDAH DIPERBAIKI (1 Des 2026)**
+
+> Perbaikan: `NativeInspectionController::accept()` kini menulis `assigned_team_id`
+> dari assignment + status `Ditugaskan` (+ `assigned_at`/`ditugaskan_at`), sehingga
+> laporan langsung masuk daftar tugas tim dan bisa dimulai petugas. Data lama
+> dibereskan lewat `php artisan reports:assign-inspection-team [--dry-run]`.
+> Penjaga: `tests/Unit/InspectionAcceptAssignsTeamTest.php`.
 
 **Alur yang terjadi**
 

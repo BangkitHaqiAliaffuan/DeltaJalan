@@ -786,9 +786,31 @@ class NativeInspectionController extends Controller
                 // dipertahankan, bukan ditimpa default.
                 $prioritasDariLokasi = InspectionResult::KEPADATAN_KE_PRIORITAS[$locked->kepadatan_lalu_lintas] ?? null;
 
-                $report->update($prioritasDariLokasi
-                    ? ['status' => 'Disetujui', 'priority' => $prioritasDariLokasi]
-                    : ['status' => 'Disetujui']);
+                // ── Tim pelaksana WAJIB ikut tercatat di laporan ─────────────
+                // Sebelumnya cabang ini menulis `status = 'Disetujui'` saja,
+                // tanpa `assigned_team_id`. Akibatnya laporan hasil inspeksi
+                // menjadi jalan buntu: petugas tidak melihatnya (daftar tugas
+                // tim difilter `assigned_team_id`), supervisor tidak bisa
+                // menugaskan (approve-and-assign hanya untuk Menunggu Review/
+                // Ditinjau), dan `mulai` menolak status selain `Ditugaskan`.
+                // Sekarang tim dari assignment langsung dipakai dan status
+                // berpindah ke `Ditugaskan` sehingga pekerjaan bisa dimulai.
+                $timPelaksana = $assignment->team_id;
+
+                $perubahan = $prioritasDariLokasi ? ['priority' => $prioritasDariLokasi] : [];
+
+                if ($timPelaksana) {
+                    $perubahan['status'] = 'Ditugaskan';
+                    $perubahan['assigned_team_id'] = $timPelaksana;
+                    $perubahan['assigned_at'] = now();
+                    $perubahan['ditugaskan_at'] = now();
+                } else {
+                    // Data lama tanpa tim: biarkan `Disetujui` supaya supervisor
+                    // bisa menugaskan manual dari web, bukan menyembunyikan bug.
+                    $perubahan['status'] = 'Disetujui';
+                }
+
+                $report->update($perubahan);
 
                 $this->closeSessionIfSettled($assignment->inspection_session_id);
 
