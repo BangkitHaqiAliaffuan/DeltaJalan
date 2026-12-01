@@ -6,6 +6,7 @@ use App\Models\SurveyTask;
 use App\Models\User;
 use App\Notifications\SurveyTaskCancelledNotification;
 use App\Notifications\SurveyTaskCompletedNotification;
+use App\Support\LikeSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,7 +38,8 @@ class SurveyTaskController extends Controller
             $query->where('priority', $request->priority);
         }
         if ($request->filled('q')) {
-            $q = $request->q;
+            // Escape wildcard dari pengguna (App\Support\LikeSearch).
+            $q = LikeSearch::escape($request->input('q'));
             $query->where(function ($qry) use ($q) {
                 $qry->where('road_name', 'ilike', "%{$q}%")
                     ->orWhere('kecamatan', 'ilike', "%{$q}%");

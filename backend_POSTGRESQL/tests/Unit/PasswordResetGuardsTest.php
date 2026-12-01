@@ -34,8 +34,9 @@ class PasswordResetGuardsTest extends TestCase
 
         $this->assertStringContainsString("Route::post('/auth/password/forgot'", $rute);
         $this->assertStringContainsString("Route::post('/auth/password/reset'", $rute);
-        $this->assertStringContainsString("PasswordResetController::class, 'forgot'])->middleware('throttle:10,1')", $rute);
-        $this->assertStringContainsString("PasswordResetController::class, 'reset'])->middleware('throttle:10,1')", $rute);
+        // Limiter bernama: per IP + per email (lihat AppServiceProvider).
+        $this->assertStringContainsString("PasswordResetController::class, 'forgot'])->middleware('throttle:auth-password')", $rute);
+        $this->assertStringContainsString("PasswordResetController::class, 'reset'])->middleware('throttle:auth-password')", $rute);
     }
 
     public function test_hanya_warga_terverifikasi_yang_berhak_menerima_kode(): void
@@ -105,7 +106,10 @@ class PasswordResetGuardsTest extends TestCase
         $this->assertStringContainsString('$throttle->clear(', $ctl);
         $this->assertStringContainsString('Log::info(', $ctl, 'Reset harus meninggalkan jejak audit.');
         $this->assertStringContainsString("'digits:6'", $ctl);
-        $this->assertStringContainsString("'min:8'", $ctl);
+        // Kebijakan sandi sekarang terpusat di App\Rules\PasswordPolicy, bukan
+        // aturan `min:8` yang ditulis ulang di controller.
+        $this->assertStringContainsString('PasswordPolicy::rules(', $ctl);
+        $this->assertStringNotContainsString("'min:8'", $ctl, 'Aturan sandi tidak boleh diduplikasi di controller.');
     }
 
     public function test_produksi_dengan_mailer_log_ditolak_keras(): void

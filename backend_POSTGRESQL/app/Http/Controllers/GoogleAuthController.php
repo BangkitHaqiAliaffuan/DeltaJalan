@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Contracts\FirebaseTokenVerifier;
 use App\Models\User;
+use App\Rules\PasswordPolicy;
 use App\Services\SanctumTokenService;
 use App\Services\WargaRegistrationService;
 use App\Support\ApiError;
@@ -143,7 +144,13 @@ class GoogleAuthController extends Controller
 
         if ($isNewUser) {
             $request->validate([
-                'password' => ['required', 'string', 'min:8', 'confirmed'],
+                // Kebijakan sandi tunggal, sama dengan daftar manual
+                // (App\Rules\PasswordPolicy). Email/nama dari payload dipakai
+                // untuk menolak sandi yang memuat data pribadi.
+                'password' => PasswordPolicy::rules(
+                    isset($payload['email']) ? (string) $payload['email'] : null,
+                    isset($payload['name']) ? (string) $payload['name'] : null,
+                ),
             ]);
         }
 

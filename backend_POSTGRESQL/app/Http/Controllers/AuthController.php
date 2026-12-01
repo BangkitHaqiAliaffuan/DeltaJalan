@@ -8,6 +8,7 @@ use App\Services\LoginThrottleService;
 use App\Services\RegistrationOtpService;
 use App\Services\SanctumTokenService;
 use App\Services\WargaRegistrationService;
+use App\Rules\PasswordPolicy;
 use App\Support\ApiError;
 use App\Support\PhoneNumber;
 use App\Support\UserPayload;
@@ -47,8 +48,10 @@ class AuthController extends Controller
         // ── Validasi input ────────────────────────────────────────────────
         try {
             $request->validate([
-                'email' => ['required', 'string'],
-                'password' => ['required', 'string', 'min:6'],
+                'email' => ['required', 'string', 'max:255'],
+                // Tanpa `min`: pengguna lama dengan sandi pendek tetap bisa
+                // login. Batas bawah hanya berlaku saat sandi dibuat.
+                'password' => ['required', 'string', 'max:255'],
             ]);
         } catch (ValidationException $e) {
             return response()->json([
@@ -144,9 +147,14 @@ class AuthController extends Controller
         try {
             $validated = $request->validate([
                 'name' => ['required', 'string', 'min:2', 'max:100', 'regex:/^[A-Za-zÀ-ÖØ-öø-ÿ \'.-]+$/'],
-                'email' => ['required', 'email'],
+                'email' => ['required', 'email', 'max:255'],
                 'phone' => ['required', 'string', 'regex:/^(?:\+62|62|0)8[1-9][0-9]{6,9}$/'],
-                'password' => ['required', 'string', 'min:8', 'confirmed'],
+                // Kebijakan sandi tunggal (App\Rules\PasswordPolicy): min 12,
+                // huruf besar/kecil, angka, simbol, + cek kebocoran HIBP.
+                'password' => PasswordPolicy::rules(
+                    (string) $request->input('email'),
+                    (string) $request->input('name'),
+                ),
             ]);
         } catch (ValidationException $e) {
             return response()->json([

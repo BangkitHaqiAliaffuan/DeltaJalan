@@ -127,8 +127,8 @@ class GoogleAuthTest extends TestCase
         $response = $this->postJson('/api/auth/google/complete', [
             'onboarding_token' => $onboardingToken,
             'phone' => '+6281234567890',
-            'password' => 'rahasia123',
-            'password_confirmation' => 'rahasia123',
+            'password' => 'Kucing#Oren2026',
+            'password_confirmation' => 'Kucing#Oren2026',
             // Client tidak boleh bisa mengganti identitas Google.
             'name' => 'Nama Palsu',
             'email' => 'palsu@example.com',
@@ -149,12 +149,12 @@ class GoogleAuthTest extends TestCase
         $this->assertSame('firebase-uid-1', $user->firebase_uid);
         $this->assertSame('Warga Google', $user->name);
         $this->assertNotNull($user->email_verified_at, 'Email Google sudah terverifikasi.');
-        $this->assertTrue(Hash::check('rahasia123', $user->password));
+        $this->assertTrue(Hash::check('Kucing#Oren2026', $user->password));
 
         // Akun Google yang punya password tetap bisa login lewat email + password.
         $this->postJson('/api/auth/login', [
             'email' => 'warga.google@example.com',
-            'password' => 'rahasia123',
+            'password' => 'Kucing#Oren2026',
         ])->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('user.role', 'warga')
@@ -184,8 +184,8 @@ class GoogleAuthTest extends TestCase
         $this->postJson('/api/auth/google/complete', [
             'onboarding_token' => $token,
             'phone' => '081234567890',
-            'password' => 'rahasia123',
-            'password_confirmation' => 'rahasia123',
+            'password' => 'Kucing#Oren2026',
+            'password_confirmation' => 'Kucing#Oren2026',
         ])->assertOk()
             ->assertJsonPath('user.id', $existing->id);
 
@@ -212,7 +212,7 @@ class GoogleAuthTest extends TestCase
         $this->postJson('/api/auth/google/complete', [
             'onboarding_token' => $token,
             'phone' => '081234567890',
-            'password' => 'rahasia123',
+            'password' => 'Kucing#Oren2026',
             'password_confirmation' => 'beda12345',
         ])->assertStatus(422)
             ->assertJsonValidationErrors('password');
@@ -233,8 +233,8 @@ class GoogleAuthTest extends TestCase
         $this->postJson('/api/auth/google/complete', [
             'onboarding_token' => $token,
             'phone' => '081111111111',
-            'password' => 'rahasia123',
-            'password_confirmation' => 'rahasia123',
+            'password' => 'Kucing#Oren2026',
+            'password_confirmation' => 'Kucing#Oren2026',
         ])->assertStatus(422)
             ->assertJsonPath('error_code', 'PHONE_TAKEN');
 
@@ -243,8 +243,8 @@ class GoogleAuthTest extends TestCase
         $this->postJson('/api/auth/google/complete', [
             'onboarding_token' => $token,
             'phone' => '082222222222',
-            'password' => 'rahasia123',
-            'password_confirmation' => 'rahasia123',
+            'password' => 'Kucing#Oren2026',
+            'password_confirmation' => 'Kucing#Oren2026',
         ])->assertOk()
             ->assertJsonPath('needs_onboarding', false)
             ->assertJsonPath('user.phone', '082222222222')
@@ -265,8 +265,8 @@ class GoogleAuthTest extends TestCase
         $this->postJson('/api/auth/google/complete', [
             'onboarding_token' => $token,
             'phone' => '081234567890',
-            'password' => 'rahasia123',
-            'password_confirmation' => 'rahasia123',
+            'password' => 'Kucing#Oren2026',
+            'password_confirmation' => 'Kucing#Oren2026',
         ])->assertStatus(422)
             ->assertJsonPath('error_code', 'ONBOARDING_EXPIRED');
     }

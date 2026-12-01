@@ -223,8 +223,13 @@ class AuthViewModel @Inject constructor(
         onboardingPhoneError = null
 
         if (current.isNewUser) {
-            if (onboardingPassword.length < 8) {
-                onboardingError = "Kata sandi minimal 8 karakter."
+            // Kebijakan yang sama dengan daftar manual; server memvalidasi ulang.
+            PasswordPolicy.evaluate(
+                onboardingPassword,
+                current.profile.email,
+                current.profile.name,
+            )?.let {
+                onboardingError = it
                 return
             }
             if (onboardingPassword != onboardingPasswordConfirmation) {
@@ -443,9 +448,13 @@ class AuthViewModel @Inject constructor(
             forgotError = "Kode reset terdiri dari $OTP_CODE_LENGTH digit."
             return
         }
-        if (forgotPassword.length < 8) {
-            forgotError = "Kata sandi minimal 8 karakter."
-            return
+        if (forgotPassword.isNotEmpty()) {
+            // Aturan sama dengan pendaftaran: jalur reset tidak boleh jadi
+            // pintu belakang untuk menyetel sandi lemah.
+            PasswordPolicy.evaluate(forgotPassword, forgotEmail)?.let {
+                forgotError = it
+                return
+            }
         }
         if (forgotPassword != forgotPasswordConfirmation) {
             forgotError = "Konfirmasi kata sandi tidak sama."

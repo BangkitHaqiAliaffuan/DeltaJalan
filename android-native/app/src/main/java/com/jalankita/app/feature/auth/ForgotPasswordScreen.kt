@@ -180,7 +180,7 @@ private fun CodeStep(vm: AuthViewModel) {
         BrandTextField(
             value = vm.forgotPassword,
             onValueChange = vm::onForgotPasswordChange,
-            placeholder = "Minimal 8 karakter",
+            placeholder = "Min. 12: huruf besar, kecil, angka, simbol",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             enabled = !vm.forgotBusy,
         )

@@ -51,8 +51,11 @@ class SettingController extends Controller
 
         try {
             $validated = $request->validate([
-                'settings' => ['required', 'array', 'min:1'],
-                'settings.*' => ['required'],
+                'settings' => ['required', 'array', 'min:1', 'max:50'],
+                // Nilai disimpan sebagai string di kolom `value`; tolak array/
+                // objek (bukan skalar) dan batasi panjang agar tak ada baris
+                // raksasa yang menggemukkan tabel/Log.
+                'settings.*' => ['required', 'scalar', 'max:500'],
             ]);
         } catch (ValidationException $e) {
             return response()->json([

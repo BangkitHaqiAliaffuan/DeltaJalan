@@ -62,27 +62,31 @@ Route::get('/v1/reports/check-duplicate', [ReportController::class, 'checkDuplic
 Route::post('/v1/reports/check-duplicate', [ReportController::class, 'checkDuplicate']);
 
 // ── Auth routes (public) ──────────────────────────────────────────────────
-Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+// Limiter bernama (AppServiceProvider::configureAuthRateLimiters) menghitung
+// per IP **dan** per identitas (email/nomor telepon/token). `throttle:10,1`
+// yang dipakai sebelumnya hanya per IP, sehingga tebak-sandi terdistribusi dan
+// email-bombing OTP tetap mungkin.
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
 
 /**
  * Pendaftaran warga 2 langkah: kirim OTP → verifikasi.
  * `register` kini TIDAK membuat user; baris users lahir di `register/verify`
  * setelah kode email benar (lihat AuthController).
  */
-Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
-Route::post('/auth/register/verify', [AuthController::class, 'verifyRegistration'])->middleware('throttle:10,1');
-Route::post('/auth/register/resend', [AuthController::class, 'resendRegistration'])->middleware('throttle:10,1');
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
+Route::post('/auth/register/verify', [AuthController::class, 'verifyRegistration'])->middleware('throttle:auth-verify');
+Route::post('/auth/register/resend', [AuthController::class, 'resendRegistration'])->middleware('throttle:auth-resend');
 
 /**
  * Reset kata sandi warga lewat kode email.
  * `forgot` selalu membalas 200 generik (anti-enumerasi); kode dikirim hanya
  * untuk akun warga terverifikasi yang tidak diblokir.
  */
-Route::post('/auth/password/forgot', [PasswordResetController::class, 'forgot'])->middleware('throttle:10,1');
-Route::post('/auth/password/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1');
+Route::post('/auth/password/forgot', [PasswordResetController::class, 'forgot'])->middleware('throttle:auth-password');
+Route::post('/auth/password/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:auth-password');
 
-Route::post('/auth/google', [GoogleAuthController::class, 'login'])->middleware('throttle:10,1');
-Route::post('/auth/google/complete', [GoogleAuthController::class, 'complete'])->middleware('throttle:10,1');
+Route::post('/auth/google', [GoogleAuthController::class, 'login'])->middleware('throttle:auth-google');
+Route::post('/auth/google/complete', [GoogleAuthController::class, 'complete'])->middleware('throttle:auth-google');
 Route::post('/auth/phone', [AuthController::class, 'completePhone'])->middleware(['auth:sanctum', 'throttle:10,1']);
 Route::post('/auth/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 Route::get('/auth/me', [AuthController::class, 'me'])->middleware('auth:sanctum');

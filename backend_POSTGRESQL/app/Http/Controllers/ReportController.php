@@ -27,6 +27,7 @@ use App\Services\GeographicService;
 use App\Services\InspectionProgressService;
 use App\Services\PciService;
 use App\Support\ApiError;
+use App\Support\LikeSearch;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -889,7 +890,9 @@ class ReportController extends Controller
 
         // Search — cari berdasarkan report_code, road_name, reporter_name
         if ($request->filled('q')) {
-            $q = $request->input('q');
+            // Wildcard (`%`, `_`) di-escape agar filter tidak berubah menjadi
+            // "cocokkan semua" dan panjangnya dibatasi (lihat LikeSearch).
+            $q = LikeSearch::escape($request->input('q'));
             $query->where(function ($sub) use ($q) {
                 $sub->where('report_code', 'ilike', "%{$q}%")
                     ->orWhere('road_name', 'ilike', "%{$q}%")

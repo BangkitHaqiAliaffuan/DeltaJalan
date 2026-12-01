@@ -74,7 +74,9 @@ class ForgotPasswordTest {
         assertTrue(vm.contains("fun requestResetCode()"))
         assertTrue(vm.contains("fun submitPasswordReset()"))
         assertTrue(vm.contains("forgotCode.length != OTP_CODE_LENGTH"))
-        assertTrue(vm.contains("forgotPassword.length < 8"))
+        // Validasi sandi kini memakai kebijakan bersama (min 12 + kelas karakter),
+        // bukan ambang 8 karakter yang ditulis ulang di tiap layar.
+        assertTrue(vm.contains("PasswordPolicy.evaluate(forgotPassword"))
         assertTrue(vm.contains("forgotPassword != forgotPasswordConfirmation"))
         assertTrue(
             "Setelah sukses, kode dan kata sandi harus dikosongkan dari state",

@@ -30,8 +30,8 @@ class RegistrationOtpTest extends TestCase
             'name' => 'Warga OTP',
             'email' => self::EMAIL,
             'phone' => '081234567890',
-            'password' => 'rahasia123',
-            'password_confirmation' => 'rahasia123',
+            'password' => 'Kucing#Oren2026',
+            'password_confirmation' => 'Kucing#Oren2026',
         ], $overrides);
     }
 
@@ -107,7 +107,7 @@ class RegistrationOtpTest extends TestCase
 
         $this->assertIsArray($state);
         // Plaintext tidak boleh ada di mana pun di dalam state cache.
-        $this->assertStringNotContainsString('rahasia123', json_encode($state));
+        $this->assertStringNotContainsString('Kucing#Oren2026', json_encode($state));
         $this->assertTrue(Hash::isHashed($state['payload']['password_hash']));
     }
 
@@ -146,7 +146,7 @@ class RegistrationOtpTest extends TestCase
 
         $this->assertNotNull($user);
         $this->assertNotNull($user->email_verified_at, 'email_verified_at harus terisi setelah OTP benar.');
-        $this->assertTrue(Hash::check('rahasia123', $user->password), 'Password harus cocok dengan yang didaftarkan.');
+        $this->assertTrue(Hash::check('Kucing#Oren2026', $user->password), 'Password harus cocok dengan yang didaftarkan.');
     }
 
     public function test_verifikasi_mengunci_state_challenge_secara_atomik(): void

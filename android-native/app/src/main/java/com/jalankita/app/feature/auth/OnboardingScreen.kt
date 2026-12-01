@@ -203,7 +203,7 @@ private fun OnboardingContent(
                                 BrandTextField(
                                     value = vm.onboardingPassword,
                                     onValueChange = vm::onOnboardingPasswordChange,
-                                    placeholder = "Minimal 8 karakter",
+                                    placeholder = "Min. 12: huruf besar, kecil, angka, simbol",
                                     enabled = !vm.onboardingBusy,
                                     visualTransformation = if (showPw) {
                                         VisualTransformation.None

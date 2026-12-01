@@ -76,9 +76,14 @@ class RegisterViewModel @Inject constructor(
         }
         nameError = null
 
-        if (password.length < 8) {
-            error = "Kata sandi minimal 8 karakter."
-            return
+        if (password.isNotEmpty()) {
+            // Aturan sama dengan server (App\Rules\PasswordPolicy): minimal 12
+            // karakter, huruf besar/kecil, angka, simbol, maks 72 byte, bukan
+            // kata sandi umum, dan tidak memuat nama/email.
+            PasswordPolicy.evaluate(password, email, name)?.let {
+                error = it
+                return
+            }
         }
         if (password != passwordConfirmation) {
             error = "Konfirmasi kata sandi tidak cocok."

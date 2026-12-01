@@ -56,6 +56,10 @@ class AuthRepository @Inject constructor(
             api.login(LoginRequest(email.trim(), password))
         } catch (e: HttpException) {
             if (e.code() == 401) throw UnauthorizedException("Email atau kata sandi salah.")
+            // 429 = batas laju (limiter per IP/akun atau kunci sementara). Body
+            // memuat pesan Indonesia + retry_after; teruskan apa adanya agar
+            // pengguna tahu harus menunggu, bukan melihat "HTTP 429".
+            if (e.code() == 429) throw Exception(apiErrorMessage(e))
             throw e
         }
         val token = res.token
@@ -347,6 +351,7 @@ class AuthRepository @Inject constructor(
             "RESET_COOLDOWN" -> "Tunggu sebentar sebelum meminta kode baru."
             "RESET_SEND_LIMIT" -> "Batas permintaan kode tercapai. Coba lagi nanti."
             "RESET_WARGA_ONLY" -> "Reset kata sandi hanya tersedia untuk akun warga."
+            "TOO_MANY_ATTEMPTS" -> "Terlalu banyak percobaan. Coba lagi beberapa saat lagi."
             "MAIL_NOT_CONFIGURED" -> "Layanan email belum dikonfigurasi. Hubungi administrator."
             else -> null
         }

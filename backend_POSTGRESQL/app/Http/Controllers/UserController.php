@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Rules\PasswordPolicy;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -96,7 +97,14 @@ class UserController extends Controller
             $validated = $request->validate([
                 'name' => ['required', 'string', 'max:255'],
                 'email' => ['required', 'email', 'max:255', Rule::unique('users')],
-                'password' => ['required', 'string', 'min:8'],
+                // Tanpa `confirmed`: endpoint ini dipakai pembuatan akun oleh
+                // supervisor/admin (form web tidak mengirim konfirmasi), tetapi
+                // kekuatan sandi tetap mengikuti kebijakan yang sama.
+                'password' => PasswordPolicy::rules(
+                    (string) $request->input('email'),
+                    (string) $request->input('name'),
+                    confirmed: false,
+                ),
                 'role' => ['required', Rule::in(['petugas', 'supervisor', 'admin'])],
                 'wilayah' => ['nullable', 'string', 'max:100'],
                 'nip' => ['nullable', 'string', 'max:20'],

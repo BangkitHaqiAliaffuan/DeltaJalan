@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Icon } from "@/components/jk/Icon";
 import { useState, useRef, useEffect } from "react";
 import { registerUser, resendRegistration, saveAuth, verifyRegistration } from "@/lib/auth";
-import { validateIndonesianPhone, validateNamaLengkap } from "@/lib/validators";
+import { validateIndonesianPhone, validateNamaLengkap, validatePassword } from "@/lib/validators";
 
 export const Route = createFileRoute("/daftar")({
   component: RegisterPage,
@@ -83,6 +83,12 @@ function RegisterPage() {
       return;
     }
     setNameError("");
+
+    const passwordError = validatePassword(password, email, name);
+    if (passwordError) {
+      setError(passwordError);
+      return;
+    }
 
     if (password !== passwordConfirmation) {
       setError("Konfirmasi kata sandi tidak cocok.");
@@ -414,10 +420,10 @@ function RegisterPage() {
                         type={showPw ? "text" : "password"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Minimal 8 karakter"
+                        placeholder="Min. 12 karakter: huruf besar & kecil, angka, simbol"
                         autoComplete="new-password"
                         required
-                        minLength={8}
+                        minLength={12}
                         className="w-full h-11 pl-4 pr-11 border border-[#c4c5d5] rounded-lg font-body-md text-body-md text-[#0F172A] placeholder:text-[#757684] bg-white focus:outline-none focus:ring-2 focus:ring-[#1e40af]/20 focus:border-[#1e40af] transition-all duration-200"
                       />
                       <button

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\ResetPasswordMail;
+use App\Rules\PasswordPolicy;
 use App\Services\LoginThrottleService;
 use App\Services\PasswordResetService;
 use App\Support\ApiError;
@@ -128,7 +129,10 @@ class PasswordResetController extends Controller
             $validated = $request->validate([
                 'email' => ['required', 'string', 'email', 'max:255'],
                 'code' => ['required', 'string', 'digits:6'],
-                'password' => ['required', 'string', 'min:8', 'confirmed'],
+                // Sandi baru hasil reset harus memenuhi kebijakan yang sama
+                // dengan pendaftaran; jalur reset tidak boleh jadi pintu belakang
+                // untuk menyetel sandi lemah.
+                'password' => PasswordPolicy::rules((string) $request->input('email')),
             ]);
         } catch (ValidationException $e) {
             return response()->json([
